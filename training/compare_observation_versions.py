@@ -64,9 +64,14 @@ def main():
         run_config = {
             "scenario": a.scenario,
             "episodes": a.episodes,
+            "num_items": 100,
             "model_seed": environment_seed_start,
             "environment_seed_start": environment_seed_start,
+            "training_episode_seeds": list(range(environment_seed_start, environment_seed_start + a.episodes)),
             "evaluation_seeds": evaluation_seeds,
+            "dqn_config": DQNConfig().__dict__,
+            "observation_versions": [1, 2],
+            "evaluation_policy": "greedy (explore=False)",
         }
         (out/f"seed{train_seed}_config.json").write_text(json.dumps(run_config, indent=2)+"\n")
         for version in (1,2):
