@@ -25,7 +25,7 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-test.txt
           pip check
-          python -c "import gradio, gymnasium, numpy, scipy, torch; print('Runtime versions:', {'numpy': numpy.__version__, 'gymnasium': gymnasium.__version__, 'torch': torch.__version__, 'gradio': gradio.__version__, 'scipy': scipy.__version__})"
+          python -c "import gradio, gymnasium, numpy, scipy, torch; actual={'numpy': numpy.__version__, 'gymnasium': gymnasium.__version__, 'torch': torch.__version__.split('+')[0], 'gradio': gradio.__version__, 'scipy': scipy.__version__}; expected={'numpy': '2.4.6', 'gymnasium': '1.4.0', 'torch': '2.15.0', 'gradio': '6.32.0', 'scipy': '1.17.1'}; assert actual == expected, f'Runtime version mismatch: {actual} != {expected}'; print('Pinned runtime versions verified:', actual)"
           python -m playwright install --with-deps chromium
       - name: Run tests
         run: |
