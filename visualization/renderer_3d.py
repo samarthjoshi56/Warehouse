@@ -435,6 +435,7 @@ document.getElementById('viewMode').addEventListener('change',event=>{
   else resize();
 });
 window.addEventListener('message', event => {
+  if (event.source !== parent) return;
   const message = event.data;
   if (!message || message.type !== 'warehouse-recording' || !message.recording) return;
   const next = message.recording;
