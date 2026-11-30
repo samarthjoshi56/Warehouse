@@ -11,6 +11,7 @@ from baselines import EarliestRetrievalFirst, ImprovedGreedy
 from environment import WarehouseConfig, WarehouseEnv
 from environment.events import ArrivalEvent, RetrievalEvent
 from environment.exceptions import (
+    CapacityError,
     DuplicateItemError,
     InsufficientTemporaryStorageError,
     InvalidActionError,
@@ -91,7 +92,7 @@ def test_ut06_stack_height_never_exceeds_capacity():
     stack = Stack(0, 0, 5)
     for index in range(5):
         stack.push(Item(f"UT06_{index}", 0, 20 + index, 20 + index))
-    with pytest.raises(Exception):
+    with pytest.raises(CapacityError):
         stack.push(Item("UT06_OVERFLOW", 0, 30, 30))
     assert stack.height == 5
     assert stack.free_slots == 0
@@ -173,15 +174,17 @@ def test_ut10_full_temp_storage_rejects_blocked_retrieval_atomically():
     assert metrics.data.retrieved == 0
 
 
-def test_ut11_duplicate_item_id_is_rejected_without_corrupting_stack():
-    stack = Stack(0, 0, 2)
-    item = Item("DUP", 0, 5, 5)
-    stack.push(item)
+def test_ut11_duplicate_item_id_is_rejected_across_warehouse_locations():
+    env = WarehouseEnv(WarehouseConfig(num_stacks=2, stack_height=2, temp_capacity=1, num_items=1))
+    env.reset(seed=11)
+    item = env.current_item
+    env.stacks[0].push(item)
     with pytest.raises(DuplicateItemError):
-        stack.push(item)
-    assert stack.items == (item,)
-    assert stack.height == 1
-    stack.assert_invariant()
+        env.step(1)
+    assert env.stacks[0].items == (item,)
+    assert env.stacks[1].height == 0
+    assert env.current_item is item
+    env._assert_conservation()
 
 
 def test_ut12_item_conservation_holds_after_each_episode_step():
