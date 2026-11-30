@@ -52,7 +52,7 @@ The current repository contains 12 test modules and 46 directly declared `test_*
 - The recorder exports a JSON-serialisable document with schema version 1.
 - The 2D renderer converts a recorded snapshot into standalone SVG.
 - The Three.js renderer creates a 3D scene from recorded snapshots. It provides play/pause, step forward/back, frame seeking, playback speed, camera orbit, and zoom.
-- The Gradio demo now returns the 3D playback document with the episode metrics.
+- The Gradio demo now returns an interactive HTML playback file with the episode metrics. Open the downloaded file in a browser to use the 3D controls.
 - Three.js and OrbitControls load from jsDelivr. The 3D view therefore requires browser network access to that CDN.
 - CI verification of the 3D renderer and updated Gradio app is pending. The recorder and 2D renderer passed the previous CI run.
 ## Known limitations
