@@ -75,3 +75,30 @@ def test_environment_records_blocker_movement_and_restoration():
 
     assert len(env.recorder.snapshots) == len(env.recorder.events) + 1
     assert env.recorder.snapshots[-1]["items"]["ITEM_002"]["status"] == "retrieved"
+
+
+
+def test_initial_and_placement_snapshots_do_not_duplicate_incoming_item():
+    config = WarehouseConfig(
+        num_stacks=2,
+        stack_height=2,
+        temp_capacity=2,
+        num_items=2,
+        min_dwell_time=10,
+        max_dwell_time=10,
+        seed=17,
+    )
+    env = WarehouseEnv(config)
+    env.reset(seed=17)
+
+    initial = env.recorder.snapshots[0]
+    assert initial["incoming_item"]["id"] == env.current_item.id
+
+    _place_current(env, 0)
+    after_placement = env.recorder.snapshots[1]
+    assert after_placement["incoming_item"] is None
+    assert any(
+        item["id"] == initial["incoming_item"]["id"]
+        for stack in after_placement["stacks"]
+        for item in stack
+    )
