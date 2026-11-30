@@ -33,7 +33,13 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
         if not CHECKPOINT.exists():
             raise gr.Error("No trained checkpoint found. Add artifacts/dqn_warehouse.pt to the Space.")
         policy = DQNAgent(flatten_observation(obs).size, env.action_space.n, DQNConfig())
-        policy.load(CHECKPOINT)
+        checkpoint_metadata = policy.load(CHECKPOINT)
+        checkpoint_version = int(checkpoint_metadata.get("observation_version", 1))
+        if checkpoint_version != config.observation_version:
+            raise gr.Error(
+                "Checkpoint observation version mismatch: "
+                f"expected {config.observation_version}, found {checkpoint_version}."
+            )
     else:
         raise gr.Error("Unknown policy selected")
 
@@ -43,7 +49,10 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     while not done:
         mask = obs["action_mask"]
         if not np.asarray(mask).any():
-            break
+            obs, reward, terminated, truncated, _ = env.step(0)
+            total_reward += reward
+            done = terminated or truncated
+            continue
         if policy_name == "Trained DQN":
             action = policy.select_action(obs, explore=False)
         else:
