@@ -43,4 +43,4 @@ All 450 episodes completed all 40 retrievals. No item was failed or left unplace
 
 ## Validation boundary
 
-The test suite contains 16 automated tests. The Phase 1 testing plan describes a broader set of 38 cases. The remaining edge cases still require implementation and verification. Do not claim complete formal verification based on this report.
+At the time of this stress report, the test suite contained 16 automated tests. The current feature branch has 70 collected tests in CI, but this does not establish completion of the broader 38-case Phase 1 domain test specification. Remaining edge cases still require implementation and verification. Do not claim complete formal verification based on this report.
