@@ -113,9 +113,13 @@ def test_real_gradio_app_streams_live_viewer_updates():
     import app as warehouse_app
     from playwright.sync_api import expect
 
+    import socket
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        server_port = sock.getsockname()[1]
     launch_result = warehouse_app.demo.launch(
         server_name="127.0.0.1",
-        server_port=0,
+        server_port=server_port,
         prevent_thread_lock=True,
         quiet=True,
     )
@@ -146,7 +150,8 @@ def test_real_gradio_app_streams_live_viewer_updates():
                       const counter = frame?.contentDocument?.querySelector("#counter");
                       if (!counter) return false;
                       const match = counter.textContent.match(/Frame (\\d+) \\/ (\\d+)/);
-                      return Boolean(match && Number(match[2]) > 0);
+                      return Boolean(match && Number(match[2]) > 0 &&
+                        Number(match[1]) === Number(match[2]));
                     }
                 """, timeout=60000)
 
