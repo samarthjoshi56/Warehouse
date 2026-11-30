@@ -1,5 +1,5 @@
 """Retrieval, blocker relocation, and deterministic restoration."""
-from .exceptions import ItemNotFoundError, RestoreFailure
+from .exceptions import ItemNotFoundError, InsufficientTemporaryStorageError
 
 
 class RetrievalEngine:
@@ -51,7 +51,7 @@ class RetrievalEngine:
             raise ItemNotFoundError(f"Retrieval target {item.id} is not stored")
         blockers = stack.height - pos - 1
         if self.temp_storage.free_slots < blockers:
-            raise RuntimeError("Insufficient temporary storage")
+            raise InsufficientTemporaryStorageError("Insufficient temporary storage")
 
         # B2: remove blockers top-first; each blocker moves only to temp storage.
         moved = []
