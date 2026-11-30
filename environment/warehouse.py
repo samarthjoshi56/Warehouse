@@ -172,7 +172,7 @@ class WarehouseEnv(gym.Env):
             selected = None
             for event in candidates:
                 item = self.items[event.item_id]
-                if item.status in {"retrieved", "failed"}:
+                if item.status in {"retrieved", "failed", "unretrievable"}:
                     selected = event
                     break
                 if item.status == "pending":
