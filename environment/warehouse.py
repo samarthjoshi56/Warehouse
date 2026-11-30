@@ -221,7 +221,9 @@ class WarehouseEnv(gym.Env):
                 if item.id not in self._deferred:
                     self.metrics.data.deferred_retrievals += 1
                 self._deferred[item.id] = selected
-                break
+                # A feasible dispatch failed. Retry the bounded attempt; dormant
+                # events never reach this branch and do not consume K_defer.
+                continue
             self._feasible_failures.pop(item.id, None)
             completion_time = self.sim_time + duration
             delay = (
