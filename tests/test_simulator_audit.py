@@ -23,12 +23,12 @@ from environment.temp_storage import TempStorage
         {"retrieval_noise_std": float("nan")},
     ],
 )
-def test_ut21_configuration_rejects_invalid_edge_parameters(override):
+def test_config_rejects_invalid_edge_parameters(override):
     with pytest.raises(ValueError):
         WarehouseConfig(**override)
 
 
-def test_ut22_duplicate_stack_push_is_atomic():
+def test_duplicate_stack_push_is_atomic():
     stack = Stack(0, 0, 2)
     item = Item("DUP", 0, 5, 5)
     stack.push(item)
@@ -42,7 +42,7 @@ def test_ut22_duplicate_stack_push_is_atomic():
     stack.assert_invariant()
 
 
-def test_ut23_remove_above_returns_items_in_lifo_order():
+def test_remove_above_returns_items_in_lifo_order():
     stack = Stack(0, 0, 4)
     items = [Item(f"I{i}", 0, 10 + i, 10 + i) for i in range(4)]
     for item in items:
@@ -55,7 +55,7 @@ def test_ut23_remove_above_returns_items_in_lifo_order():
     assert stack.top.id == "I1"
 
 
-def test_ut24_retrieval_of_unknown_item_does_not_change_storage():
+def test_retrieval_of_unknown_item_does_not_change_storage():
     stacks = [Stack(0, 0, 2)]
     temp = TempStorage(2)
     metrics = MetricsTracker()
@@ -75,7 +75,7 @@ def test_ut24_retrieval_of_unknown_item_does_not_change_storage():
 
 @pytest.mark.parametrize("scenario", ["A", "B", "C"])
 @pytest.mark.parametrize("observation_version", [1, 2])
-def test_ut25_observation_schema_contains_valid_values(scenario, observation_version):
+def test_observation_schema_contains_valid_values(scenario, observation_version):
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=3,
@@ -94,7 +94,7 @@ def test_ut25_observation_schema_contains_valid_values(scenario, observation_ver
         assert np.isfinite(value).all()
 
 
-def test_it08_same_time_retrievals_use_priority_then_item_id_order():
+def test_same_time_retrievals_use_priority_then_item_id_order():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=3,
@@ -134,7 +134,7 @@ def test_it08_same_time_retrievals_use_priority_then_item_id_order():
     env._assert_conservation()
 
 
-def test_ec01_pending_retrieval_is_deferred_then_retried_after_placement():
+def test_pending_retrieval_is_deferred_then_retried_after_placement():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=1,
@@ -164,7 +164,7 @@ def test_ec01_pending_retrieval_is_deferred_then_retried_after_placement():
     env._assert_conservation()
 
 
-def test_ec02_zero_temp_capacity_advances_to_future_top_item_retrieval():
+def test_zero_temp_capacity_advances_to_future_top_item_retrieval():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=1,
@@ -193,7 +193,7 @@ def test_ec02_zero_temp_capacity_advances_to_future_top_item_retrieval():
     env._assert_conservation()
 
 
-def test_ec03_true_retrieval_deadlock_terminates_without_losing_items():
+def test_true_retrieval_deadlock_terminates_without_losing_items():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=1,
@@ -225,7 +225,7 @@ def test_ec03_true_retrieval_deadlock_terminates_without_losing_items():
     env._assert_conservation()
 
 
-def test_ec04_temp_pressure_uses_tier_three_compatible_restore():
+def test_temp_pressure_uses_tier_three_compatible_restore():
     stack = Stack(0, 0, 3)
     temp = TempStorage(2)
     metrics = MetricsTracker()
@@ -244,7 +244,7 @@ def test_ec04_temp_pressure_uses_tier_three_compatible_restore():
     assert later.status == "stored"
 
 
-def test_ec05_item_without_compatible_restore_stack_stays_in_temp():
+def test_item_without_compatible_restore_stack_stays_in_temp():
     stack = Stack(0, 0, 2)
     temp = TempStorage(2)
     engine = RetrievalEngine([stack], temp, MetricsTracker(), safe_temp_threshold=0)
@@ -259,7 +259,7 @@ def test_ec05_item_without_compatible_restore_stack_stays_in_temp():
     assert incompatible.status == "in_temp"
 
 
-def test_ec06_invalid_action_changes_no_physical_state():
+def test_invalid_action_changes_no_physical_state():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=2,
@@ -285,7 +285,7 @@ def test_ec06_invalid_action_changes_no_physical_state():
     env._assert_conservation()
 
 
-def test_ec07_step_after_terminal_episode_is_rejected():
+def test_step_after_terminal_episode_is_rejected():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=1,
@@ -304,7 +304,7 @@ def test_ec07_step_after_terminal_episode_is_rejected():
         env.step(0)
 
 
-def test_ec08_reset_with_same_seed_reproduces_schedule_and_initial_observation():
+def test_reset_with_same_seed_reproduces_schedule_and_initial_observation():
     env = WarehouseEnv(WarehouseConfig(num_items=12, scenario="B"))
     first_observation, _ = env.reset(seed=456)
     first_items = [
