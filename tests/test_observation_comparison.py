@@ -26,3 +26,38 @@ def test_paired_bootstrap_ci_rejects_empty_data():
     from training.compare_observation_versions import paired_bootstrap_ci
     with pytest.raises(ValueError):
         paired_bootstrap_ci([], seed=1)
+
+
+
+def test_evaluation_advances_environment_when_action_mask_is_empty():
+    import numpy as np
+    from training.compare_observation_versions import evaluate_episode
+
+    class EmptyActionEnv:
+        action_space = type("ActionSpace", (), {"n": 1})()
+
+        def __init__(self):
+            self.step_calls = 0
+
+        def reset(self, seed=None):
+            return {"action_mask": np.asarray([0], dtype=np.int8)}, {}
+
+        def step(self, action):
+            assert action == 0
+            self.step_calls += 1
+            return {"action_mask": np.asarray([0], dtype=np.int8)}, 2.5, True, False, {}
+
+        def get_metrics(self):
+            return {"reshuffles": 0, "runtime_seconds": 0.01}
+
+    class UnusedAgent:
+        def select_action(self, observation, explore=False):
+            raise AssertionError("Agent must not select an action when the mask is empty")
+
+    env = EmptyActionEnv()
+    row = evaluate_episode(env, UnusedAgent(), seed=17)
+
+    assert env.step_calls == 1
+    assert row["seed"] == 17
+    assert row["return"] == 2.5
+    assert row["runtime_seconds"] == 0.01
