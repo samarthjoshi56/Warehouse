@@ -77,7 +77,7 @@ class WarehouseEnv(gym.Env):
         self._episode_wall_start = time.perf_counter()
         self._prepare_next_arrival(initial=True)
         self._assert_conservation()
-        return self._observation(), {"seed": self.seed}
+        return self._observation(), {"seed": self.seed, "terminated": self._terminated}
 
     def action_masks(self):
         item = self.current_item
