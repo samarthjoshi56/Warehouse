@@ -121,7 +121,7 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
             const attachViewer = async () => {
                 const frame = element.querySelector('iframe');
                 if (!frame) return;
-                if (!viewerShell) viewerShell = await server.viewer_shell();
+                if (!viewerShell) viewerShell = await server.render_viewer_shell();
                 if (frame !== activeFrame) {
                     activeFrame = frame;
                     frame.addEventListener('load', () => postRecording(frame));
