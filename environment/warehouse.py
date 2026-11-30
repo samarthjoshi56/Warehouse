@@ -32,6 +32,7 @@ from .metrics import MetricsTracker
 from .retrieval import RetrievalEngine
 from .state import WarehouseState
 from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError
+from visualization.recorder import EpisodeRecorder
 
 
 class WarehouseEnv(gym.Env):
@@ -63,7 +64,11 @@ class WarehouseEnv(gym.Env):
         self.stacks = [Stack(k, self.stack_groups[k], self.config.stack_height) for k in range(self.config.num_stacks)]
         self.temp_storage = TempStorage(self.config.temp_capacity)
         self.metrics = MetricsTracker()
-        self.retrieval_engine = RetrievalEngine(self.stacks, self.temp_storage, self.metrics, self.config.safe_temp_threshold)
+        self.recorder = EpisodeRecorder()
+        self.retrieval_engine = RetrievalEngine(
+            self.stacks, self.temp_storage, self.metrics,
+            self.config.safe_temp_threshold, event_callback=self._record_event,
+        )
         self.state = WarehouseState(self)
         self.sim_time = 0
         self._arrival_index = 0
@@ -75,9 +80,34 @@ class WarehouseEnv(gym.Env):
         self._terminal_reward_paid = False
         self._async_reward = 0.0
         self._episode_wall_start = time.perf_counter()
+        self.recorder.start(self._recording_state())
         self._prepare_next_arrival(initial=True)
         self._assert_conservation()
         return self._observation(), {"seed": self.seed, "terminated": self._terminated}
+
+    def _recording_state(self):
+        """Return a detached, complete state for deterministic visual replay."""
+        state = self.state.to_full_state()
+        state["incoming_item"] = (
+            None if self.current_item is None else self.current_item.public_dict()
+        )
+        state["items"] = {
+            item_id: item.public_dict() for item_id, item in self.items.items()
+        }
+        state["metrics"] = self.get_metrics()
+        return state
+
+    def _record_event(self, event_type, item, source, destination, sim_time=None):
+        """Record a completed simulator transition without changing its outcome."""
+        self.recorder.record(
+            event_type=event_type,
+            sim_time=self.sim_time if sim_time is None else sim_time,
+            item_id=item.id,
+            source=source,
+            destination=destination,
+            item=item.public_dict(),
+            state=self._recording_state(),
+        )
 
     def action_masks(self):
         item = self.current_item
@@ -99,6 +129,7 @@ class WarehouseEnv(gym.Env):
                 item.status, item.location = "failed", "failed"
                 self.metrics.data.failed += 1
                 self.metrics.data.unplaced += 1
+                self._record_event("item_failed", item, "incoming", "failed")
                 self._async_reward -= self.config.lambda_unplaced
                 continue
             self.current_item = item
@@ -189,6 +220,7 @@ class WarehouseEnv(gym.Env):
         reward = self._placement_reward(item, self.stacks[int(action)])
         self.stacks[int(action)].push(item)
         self.metrics.data.placements += 1
+        self._record_event("item_placed", item, "incoming", int(action))
         self.current_item = None
         self.sim_time += 1
         self.metrics.data.elapsed_steps = self.sim_time
