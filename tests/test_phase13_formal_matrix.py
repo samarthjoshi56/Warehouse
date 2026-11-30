@@ -44,7 +44,7 @@ def test_ut02_full_warehouse_has_no_valid_action():
 
 
 def test_ut03_valid_placement_updates_stack_and_item_status():
-    env = WarehouseEnv(WarehouseConfig(num_stacks=2, stack_height=2, temp_capacity=1, num_items=1))
+    env = WarehouseEnv(WarehouseConfig(num_stacks=2, stack_height=2, temp_capacity=1, num_items=2))
     env.reset(seed=3)
     item = env.current_item
     env.step(1)
@@ -224,7 +224,7 @@ def test_ut14_reward_penalises_reshuffles_once_not_again_at_terminal():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=1, stack_height=3, temp_capacity=2, num_items=3,
-            arrival_interval=1, min_dwell_time=10, max_dwell_time=10,
+            arrival_interval=1, min_dwell_time=10, max_dwell_time=10, scenario="C",
             lambda_place=0.0, lambda_delay=0.0, lambda_reshuffle=1.0,
             lambda_unretrieved=0.0, lambda_temp=0.0, success_reward=2.0,
         )
@@ -327,8 +327,8 @@ def test_it02_placement_then_middle_retrieval_preserves_other_items():
     assert reshuffles == 1
     assert b.status == "retrieved"
     assert a in stack.items
-    assert c in stack.items
-    assert temp.count == 0
+    assert c in temp.items
+    assert temp.count == 1
 
 
 def test_it03_four_item_retrieval_moves_exactly_two_blockers():
@@ -340,7 +340,8 @@ def test_it03_four_item_retrieval_moves_exactly_two_blockers():
     reshuffles, _ = engine.retrieve(items[1], now=11)
     assert reshuffles == 2
     assert items[1].status == "retrieved"
-    assert {item.id for item in stack.items} == {"IT03_0", "IT03_2", "IT03_3"}
+    assert {item.id for item in stack.items} == {"IT03_0"}
+    assert {item.id for item in engine.temp_storage.items} == {"IT03_2", "IT03_3"}
 
 
 def test_it04_interleaved_arrival_and_retrieval_episode_conserves_items():
@@ -420,6 +421,10 @@ def test_it08_non_preemptive_retrieval_pools_intermediate_events():
     items = list(env.items.values())
     for item in items[:4]:
         env.stacks[0].push(item)
+    items[4].compatible_groups = frozenset({1})
+    for item in items[:4]:
+        item.compatible_groups = frozenset({0})
+    items[5].compatible_groups = frozenset({0})
     env.stacks[1].push(items[4])
     env.current_item = None
     env._arrival_index = 0
