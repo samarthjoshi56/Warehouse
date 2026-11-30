@@ -3,11 +3,16 @@ from .exceptions import ItemNotFoundError, RestoreFailure
 
 
 class RetrievalEngine:
-    def __init__(self, stacks, temp_storage, metrics, safe_temp_threshold=6):
+    def __init__(self, stacks, temp_storage, metrics, safe_temp_threshold=6, event_callback=None):
         self.stacks = stacks
         self.temp_storage = temp_storage
         self.metrics = metrics
         self.safe_temp_threshold = safe_temp_threshold
+        self.event_callback = event_callback
+
+    def _emit(self, event_type, item, source, destination, sim_time):
+        if self.event_callback is not None:
+            self.event_callback(event_type, item, source, destination, sim_time)
 
     @staticmethod
     def urgency_key(item):
@@ -36,6 +41,7 @@ class RetrievalEngine:
             self.temp_storage.remove(item.id)
             item.location, item.status = "out", "retrieved"
             self.metrics.data.retrieved += 1
+            self._emit("item_retrieved", item, "temp", "retrieved", now)
             delay = max(0, now - item.expected_retrieval_time) if item.expected_retrieval_time is not None else 0
             self.metrics.data.total_retrieval_delay += delay
             return 0, 1
@@ -54,19 +60,21 @@ class RetrievalEngine:
             self.temp_storage.add(blocker)
             moved.append(blocker)
             self.metrics.data.reshuffles += 1
+            self._emit("blocker_moved_to_temp", blocker, stack.index, "temp", now)
 
         target = stack.pop()
         target.location, target.status = "out", "retrieved"
         self.metrics.data.retrieved += 1
+        self._emit("item_retrieved", target, stack.index, "retrieved", now)
         delay = max(0, now + 2 * blockers + 1 - item.expected_retrieval_time) if item.expected_retrieval_time is not None else 0
         self.metrics.data.total_retrieval_delay += delay
 
         # Restoration is performed immediately after extraction.
-        restored = self.restore()
+        restored = self.restore(now=now)
         self.metrics.data.restores += restored
         return blockers, 2 * blockers + 1
 
-    def restore(self):
+    def restore(self, now=0):
         """Restore temp items in reverse urgency order with explicit occupancy accounting."""
         restored_ids = []
         pending = sorted(self.temp_storage.items, key=self.urgency_key, reverse=True)
@@ -85,6 +93,7 @@ class RetrievalEngine:
                 self.temp_storage.remove(item.id)
                 destination.push(item)
                 restored_ids.append(item.id)
+                self._emit("item_restored_to_stack", item, "temp", destination.index, now)
                 continue
 
             # Tier 2: retain staged items while occupancy is at/below the safe threshold.
@@ -109,4 +118,5 @@ class RetrievalEngine:
             self.temp_storage.remove(item.id)
             destination.push(item)
             restored_ids.append(item.id)
+            self._emit("item_restored_to_stack", item, "temp", destination.index, now)
         return len(restored_ids)
