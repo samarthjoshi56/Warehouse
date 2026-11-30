@@ -56,7 +56,7 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
                 assert page.locator("#queue").count() == 1
                 page.locator("#viewMode").select_option("2d")
                 assert page.locator("#view2d").is_visible()
-                assert page.locator("#view2d").inner_text().contains("Stack 0")
+                assert "Stack 0" in page.locator("#view2d").inner_text()
                 page.locator("#viewMode").select_option("3d")
                 assert page.locator("#scene").is_visible()
                 bounds = canvas.bounding_box()
