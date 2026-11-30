@@ -39,7 +39,7 @@
 - DQN action-mask and replay-buffer checks.
 - Statistical summary checks.
 
-The current automated suite contains 12 tests. This is not equivalent to the 38 test cases listed in the Phase 1 review documents. The remaining unit, integration, and edge-case specifications must be implemented before claiming full Phase 2 verification.
+The current repository contains 12 test modules and 46 directly declared `test_*` functions. Pytest may collect more cases when parametrized tests expand. This is not equivalent to the 38 test cases listed in the Phase 1 review documents. The remaining unit, integration, and edge-case specifications must be implemented before claiming full Phase 2 verification.
 
 ## Known limitations
 
