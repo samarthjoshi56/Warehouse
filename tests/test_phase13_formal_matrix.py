@@ -421,11 +421,11 @@ def test_it08_non_preemptive_retrieval_pools_intermediate_events():
     env.reset(seed=81)
     items = list(env.items.values())
     for item in items[:4]:
-        env.stacks[0].push(item)
-    items[4].compatible_groups = frozenset({1})
-    for item in items[:4]:
         item.compatible_groups = frozenset({0})
+    items[4].compatible_groups = frozenset({1})
     items[5].compatible_groups = frozenset({0})
+    for item in items[:4]:
+        env.stacks[0].push(item)
     env.stacks[1].push(items[4])
     env.current_item = None
     env._arrival_index = 0
