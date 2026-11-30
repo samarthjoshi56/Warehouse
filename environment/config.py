@@ -1,5 +1,6 @@
 """Typed configuration for the warehouse simulator."""
 from dataclasses import dataclass, field
+import math
 
 @dataclass(frozen=True)
 class WarehouseConfig:
@@ -40,4 +41,4 @@ class WarehouseConfig:
         if self.safe_temp_threshold < 0: raise ValueError("safe_temp_threshold must be non-negative")
         if self.max_feasible_dispatch_failures < 1: raise ValueError("max_feasible_dispatch_failures must be positive")
         if self.lookahead_window < 0: raise ValueError("lookahead_window must be non-negative")
-        if not np.isfinite(self.retrieval_noise_std) or self.retrieval_noise_std < 0: raise ValueError("retrieval_noise_std must be finite and non-negative")
+        if not math.isfinite(self.retrieval_noise_std) or self.retrieval_noise_std < 0: raise ValueError("retrieval_noise_std must be finite and non-negative")
