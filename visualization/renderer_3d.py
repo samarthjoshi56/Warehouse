@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 
 def render_recording_html(recording: Mapping[str, Any], *, start_at_latest: bool = False) -> str:
-    """Build a browser playback view from a recorder document.
+    """Build a standalone browser playback view from a recorder document.
 
     Three.js and OrbitControls load from jsDelivr at runtime. The Python
     simulator remains authoritative; this document only reads recorded data.
@@ -26,6 +26,18 @@ def render_recording_html(recording: Mapping[str, Any], *, start_at_latest: bool
     html = _HTML.replace("__RECORDING_DATA__", payload)
     initial_frame = "snapshots.length-1" if start_at_latest else "0"
     return html.replace("drawFrame(0); animate();", "drawFrame(" + initial_frame + "); animate();")
+
+
+def render_viewer_shell() -> str:
+    """Return a stable viewer document that accepts recording updates by message."""
+    initial = {
+        "snapshots": [{
+            "sim_time": 0, "stacks": [], "temp_storage": [],
+            "incoming_item": None, "retrieval_queue": [],
+        }],
+        "events": [],
+    }
+    return render_recording_html(initial)
 
 
 _HTML = r"""<!doctype html>
@@ -89,9 +101,9 @@ _HTML = r"""<!doctype html>
 import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
-const recording = __RECORDING_DATA__;
-const snapshots = recording.snapshots;
-const events = recording.events || [];
+let recording = __RECORDING_DATA__;
+let snapshots = recording.snapshots;
+let events = recording.events || [];
 const root = document.getElementById('scene');
 const slider = document.getElementById('frame');
 const playButton = document.getElementById('play');
@@ -411,6 +423,19 @@ document.getElementById('viewMode').addEventListener('change',event=>{
   document.getElementById('view2d').style.display=twoD?'block':'none';
   if(twoD) render2D(snapshots[currentFrame]);
   else resize();
+});
+window.addEventListener('message', event => {
+  const message = event.data;
+  if (!message || message.type !== 'warehouse-recording' || !message.recording) return;
+  const next = message.recording;
+  if (!Array.isArray(next.snapshots) || !next.snapshots.length) return;
+  if (!Array.isArray(next.events) || next.snapshots.length !== next.events.length + 1) return;
+  recording = next;
+  snapshots = next.snapshots;
+  events = next.events;
+  slider.max = String(snapshots.length - 1);
+  stop();
+  drawFrame(snapshots.length - 1);
 });
 window.addEventListener('resize',resize);
 resize(); drawFrame(0); animate();
