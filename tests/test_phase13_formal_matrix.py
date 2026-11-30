@@ -414,6 +414,7 @@ def test_it08_non_preemptive_retrieval_pools_intermediate_events():
     env = WarehouseEnv(
         WarehouseConfig(
             num_stacks=2, stack_height=4, temp_capacity=3, num_items=6,
+            num_groups=2, stack_groups=(0, 1),
             min_dwell_time=50, max_dwell_time=50,
         )
     )
