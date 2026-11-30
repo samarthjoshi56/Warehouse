@@ -97,6 +97,21 @@ class WarehouseEnv(gym.Env):
             item_id: item.public_dict() for item_id, item in self.items.items()
         }
         state["metrics"] = self.get_metrics()
+        state["stack_capacity"] = self.config.stack_height
+        state["temp_capacity"] = self.config.temp_capacity
+        state["retrieval_queue"] = [
+            {
+                "item_id": event.item_id,
+                "due_time": event.due_time,
+                "priority": event.priority,
+                "status": self.items[event.item_id].status,
+            }
+            for event in sorted(
+                self._retrieval_events,
+                key=lambda event: (event.due_time, event.priority, event.item_id),
+            )
+            if event.item_id in self.items
+        ]
         return state
 
     def _record_event(self, event_type, item, source, destination, sim_time=None):
