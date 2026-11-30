@@ -18,7 +18,7 @@ POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if CHECKPOINT.exists() else [])
 def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     config = WarehouseConfig(num_items=int(num_items), scenario=scenario)
     env = WarehouseEnv(config)
-    obs, _ = env.reset(seed=int(seed))
+    obs, reset_info = env.reset(seed=int(seed))
     if policy_name == "Random":
         policy = RandomPlacement(seed)
     elif policy_name == "First Fit":
@@ -45,7 +45,7 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
 
     total_reward = 0.0
     steps = 0
-    done = False
+    done = bool(reset_info.get("terminated", False))
     while not done:
         mask = obs["action_mask"]
         if not np.asarray(mask).any():
