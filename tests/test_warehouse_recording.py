@@ -1,0 +1,76 @@
+from environment.config import WarehouseConfig
+from environment.warehouse import WarehouseEnv
+
+
+def _place_current(env, stack_index=0):
+    observation, reward, terminated, truncated, info = env.step(stack_index)
+    return terminated, truncated
+
+
+def test_environment_records_placement_and_retrieval_transitions():
+    config = WarehouseConfig(
+        num_stacks=2,
+        stack_height=2,
+        temp_capacity=2,
+        num_items=1,
+        min_dwell_time=1,
+        max_dwell_time=1,
+        seed=7,
+    )
+    env = WarehouseEnv(config)
+    env.reset(seed=7)
+
+    assert len(env.recorder.snapshots) == 1
+    _place_current(env, 0)
+
+    events = env.recorder.events
+    assert [event.event_type for event in events] == [
+        "item_placed",
+        "item_retrieved",
+    ]
+    assert events[0].source == "incoming"
+    assert events[0].destination == 0
+    assert events[1].source == 0
+    assert events[1].destination == "retrieved"
+    assert len(env.recorder.snapshots) == len(events) + 1
+    assert env.recorder.snapshots[-1]["items"]["ITEM_001"]["status"] == "retrieved"
+
+
+def test_environment_records_blocker_movement_and_restoration():
+    config = WarehouseConfig(
+        num_stacks=1,
+        stack_height=3,
+        temp_capacity=2,
+        num_items=2,
+        arrival_interval=1,
+        min_dwell_time=2,
+        max_dwell_time=2,
+        seed=11,
+    )
+    env = WarehouseEnv(config)
+    env.reset(seed=11)
+
+    _place_current(env, 0)
+    _place_current(env, 0)
+
+    event_types = [event.event_type for event in env.recorder.events]
+    assert event_types == [
+        "item_placed",
+        "item_placed",
+        "blocker_moved_to_temp",
+        "item_retrieved",
+        "item_restored_to_stack",
+    ]
+
+    blocker_event = env.recorder.events[2]
+    assert blocker_event.item_id == "ITEM_002"
+    assert blocker_event.source == 0
+    assert blocker_event.destination == "temp"
+
+    restore_event = env.recorder.events[4]
+    assert restore_event.item_id == "ITEM_002"
+    assert restore_event.source == "temp"
+    assert restore_event.destination == 0
+
+    assert len(env.recorder.snapshots) == len(env.recorder.events) + 1
+    assert env.recorder.snapshots[-1]["items"]["ITEM_002"]["status"] == "stored"
