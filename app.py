@@ -130,7 +130,7 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
                     postRecording(frame);
                 }
             };
-            await attachViewer();
+            attachViewer();
             watch('value', attachViewer);
         """,
         server_functions=[render_viewer_shell],
