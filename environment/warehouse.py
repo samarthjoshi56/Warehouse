@@ -200,6 +200,7 @@ class WarehouseEnv(gym.Env):
         truncated = self.sim_time >= self.config.max_episode_steps and not self._terminated
         if truncated:
             self._terminated = True
+            self.metrics.data.runtime_seconds = time.perf_counter() - self._episode_wall_start
         terminated = self._terminated and not truncated
         if (terminated or truncated) and not self._terminal_reward_paid:
             reward += self._terminal_reward()
