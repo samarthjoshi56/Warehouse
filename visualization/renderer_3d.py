@@ -260,6 +260,8 @@ function drawFrame(index, skipItemId=null, preserveTransition=false) {
   counter.textContent = 'Frame '+currentFrame+' / '+(snapshots.length-1);
   const event = events[currentFrame-1];
   eventLabel.textContent = event ? (event.event_type+' · '+event.item_id+' · '+event.source+' → '+event.destination) : 'Initial state';
+  if (document.getElementById('viewMode').value === '2d') render2D(state);
+  document.getElementById('selected').textContent = 'Select an item in the warehouse to inspect it.';
 }
 function animateTransition(index, durationMs) {
   const event = events[index-1];
