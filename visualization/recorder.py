@@ -58,6 +58,14 @@ class EpisodeRecorder:
         self._snapshots.clear()
         self._snapshots.append(deepcopy(dict(state)))
 
+    def refresh_initial_state(self, state: Mapping[str, Any]) -> None:
+        """Replace the initial snapshot before the first recorded transition."""
+        if not self._snapshots:
+            raise RuntimeError("Call start() before refreshing the initial state")
+        if self._events:
+            raise RuntimeError("Cannot refresh the initial state after recording events")
+        self._snapshots[0] = deepcopy(dict(state))
+
     def record(
         self,
         event_type: str,
