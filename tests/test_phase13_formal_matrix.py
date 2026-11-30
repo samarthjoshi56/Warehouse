@@ -364,7 +364,7 @@ def test_it04_interleaved_arrival_and_retrieval_episode_conserves_items():
 
 
 def test_it05_complete_episode_finishes_and_reports_finite_metrics():
-    env = WarehouseEnv(WarehouseConfig(num_items=30, scenario="B", max_episode_steps=2000))
+    env = WarehouseEnv(WarehouseConfig(num_items=100, scenario="B", max_episode_steps=4000))
     observation, _ = env.reset(seed=42)
     agent = ImprovedGreedy()
     terminated = truncated = False
@@ -507,18 +507,32 @@ def test_ec03_empty_temp_storage_handles_zero_and_positive_capacity():
 
 
 def test_ec04_full_temp_storage_defers_without_overflow():
-    stack = Stack(0, 0, 2)
-    target = Item("EC04_TARGET", 0, 10, 10)
-    blocker = Item("EC04_BLOCKER", 0, 20, 20)
-    stack.push(target)
-    stack.push(blocker)
-    temp = TempStorage(1)
-    temp.add(Item("EC04_STAGED", 0, 30, 30))
-    engine = RetrievalEngine([stack], temp, MetricsTracker())
-    with pytest.raises(InsufficientTemporaryStorageError):
-        engine.retrieve(target, now=10)
-    assert temp.count == 1
-    assert stack.height == 2
+    env = WarehouseEnv(
+        WarehouseConfig(
+            num_stacks=1, stack_height=2, temp_capacity=1, num_items=3,
+            min_dwell_time=30, max_dwell_time=30,
+        )
+    )
+    env.reset(seed=94)
+    target, blocker, staged = list(env.items.values())
+    env.stacks[0].push(target)
+    env.stacks[0].push(blocker)
+    env.temp_storage.add(staged)
+    env.current_item = None
+    env._arrival_index = len(env.episode.arrivals)
+    event = RetrievalEvent(10, target.id, target.priority)
+    env._retrieval_events = [event]
+    env._deferred = {}
+    env.sim_time = 10
+
+    env._process_due_retrievals()
+
+    assert env.temp_storage.count == 1
+    assert env.stacks[0].height == 2
+    assert event in env._retrieval_events
+    assert target.id in env._deferred
+    assert env.get_metrics()["reshuffles"] == 0
+    env._assert_conservation()
 
 
 def test_ec05_identical_retrieval_times_complete_deterministically():
