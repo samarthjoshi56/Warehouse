@@ -61,3 +61,27 @@ def test_evaluation_advances_environment_when_action_mask_is_empty():
     assert row["seed"] == 17
     assert row["return"] == 2.5
     assert row["runtime_seconds"] == 0.01
+
+
+
+def test_evaluation_does_not_step_an_episode_already_terminal_on_reset():
+    import numpy as np
+    from training.compare_observation_versions import evaluate_episode
+
+    class AlreadyTerminalEnv:
+        def reset(self, seed=None):
+            return {"action_mask": np.asarray([0], dtype=np.int8)}, {"terminated": True}
+
+        def step(self, action):
+            raise AssertionError("A terminal episode must not be stepped")
+
+        def get_metrics(self):
+            return {"retrieved": 0, "runtime_seconds": 0.02}
+
+    class UnusedAgent:
+        def select_action(self, observation, explore=False):
+            raise AssertionError("Agent must not be called")
+
+    row = evaluate_episode(AlreadyTerminalEnv(), UnusedAgent(), seed=22)
+    assert row["seed"] == 22
+    assert row["runtime_seconds"] == 0.02
