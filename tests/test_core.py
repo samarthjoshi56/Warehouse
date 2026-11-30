@@ -78,3 +78,15 @@ def test_blocker_retrieval_counts_each_move():
     assert metrics.data.reshuffles == 2
     assert metrics.data.retrieved == 1
     assert temp.count <= 4
+
+def test_truncated_episode_records_runtime():
+    cfg = WarehouseConfig(
+        num_stacks=3, stack_height=3, temp_capacity=4, num_items=2,
+        max_episode_steps=1, min_dwell_time=5, max_dwell_time=5,
+    )
+    env = WarehouseEnv(cfg)
+    obs, _ = env.reset(seed=11)
+    action = int(np.flatnonzero(obs["action_mask"])[0])
+    _, _, terminated, truncated, _ = env.step(action)
+    assert truncated or terminated
+    assert env.get_metrics()["runtime_seconds"] > 0.0
