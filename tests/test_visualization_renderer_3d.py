@@ -65,3 +65,31 @@ def test_three_js_renderer_escapes_script_termination_in_recorded_data():
 def test_three_js_renderer_requires_initial_snapshot():
     with pytest.raises(ValueError, match="at least one snapshot"):
         render_recording_html({"snapshots": [], "events": []})
+
+
+
+def test_three_js_renderer_rejects_misaligned_event_and_snapshot_counts():
+    recording = {
+        "snapshots": [{"sim_time": 0, "stacks": [], "temp_storage": []}],
+        "events": [{"sequence": 1, "event_type": "item_placed", "item_id": "A"}],
+    }
+    with pytest.raises(ValueError, match="one snapshot per event"):
+        render_recording_html(recording)
+
+
+def test_three_js_renderer_includes_interpolated_item_movement():
+    recording = {
+        "snapshots": [
+            {"sim_time": 0, "stacks": [[{"id": "A", "priority": 2}]], "temp_storage": [], "incoming_item": None},
+            {"sim_time": 1, "stacks": [[]], "temp_storage": [{"id": "A", "priority": 2}], "incoming_item": None},
+        ],
+        "events": [
+            {"sequence": 1, "event_type": "blocker_moved_to_temp", "item_id": "A",
+             "source": 0, "destination": "temp", "item": {"id": "A", "priority": 2}}
+        ],
+    }
+    html = render_recording_html(recording)
+    assert "function itemPosition" in html
+    assert "function animateTransition" in html
+    assert "lerpVectors" in html
+    assert "blocker_moved_to_temp" in html

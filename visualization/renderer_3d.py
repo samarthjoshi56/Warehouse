@@ -15,6 +15,8 @@ def render_recording_html(recording: Mapping[str, Any]) -> str:
     events = recording.get("events", [])
     if not snapshots:
         raise ValueError("recording must contain at least one snapshot")
+    if len(snapshots) != len(events) + 1:
+        raise ValueError("recording must contain one initial snapshot and one snapshot per event")
 
     payload = json.dumps(
         {"snapshots": snapshots, "events": events},
@@ -138,7 +140,33 @@ function priorityColor(priority) {
   const colors = [0x60a5fa,0x34d399,0xfbbf24,0xfb923c,0xf87171];
   return colors[Math.max(1,Math.min(5,Number(priority)||1))-1];
 }
-function drawFrame(index) {
+let transitionToken = 0;
+function itemPosition(state, itemId) {
+  const stacks = state.stacks || [];
+  const columns = Math.max(1,Math.ceil(Math.sqrt(stacks.length)));
+  const rows = Math.ceil(stacks.length/columns);
+  for (let stackIndex=0; stackIndex<stacks.length; stackIndex++) {
+    const level = stacks[stackIndex].findIndex(item => String(item.id) === String(itemId));
+    if (level >= 0) {
+      return new THREE.Vector3(
+        (stackIndex%columns-(columns-1)/2)*2.2,
+        0.38+level*0.62,
+        (Math.floor(stackIndex/columns)-(rows-1)/2)*2.2
+      );
+    }
+  }
+  const temp = state.temp_storage || [];
+  const tempLevel = temp.findIndex(item => String(item.id) === String(itemId));
+  if (tempLevel >= 0) {
+    return new THREE.Vector3((columns/2+1.1)*2.2,0.38+tempLevel*0.62,0);
+  }
+  if (state.incoming_item && String(state.incoming_item.id) === String(itemId)) {
+    return new THREE.Vector3(0,0.38,-(rows/2+1.1)*2.2);
+  }
+  return null;
+}
+function drawFrame(index, skipItemId=null) {
+  transitionToken++;
   currentFrame = Math.max(0,Math.min(snapshots.length-1,index));
   slider.value = String(currentFrame);
   const state = snapshots[currentFrame];
@@ -151,6 +179,7 @@ function drawFrame(index) {
     const x = (i%columns - (columns-1)/2)*2.2;
     const z = (Math.floor(i/columns) - (rows-1)/2)*2.2;
     items.forEach((item,level) => {
+      if (skipItemId !== null && String(item.id) === String(skipItemId)) return;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(1.08,0.58,0.92),
         new THREE.MeshStandardMaterial({color:priorityColor(item.priority), roughness:0.62})
@@ -166,6 +195,7 @@ function drawFrame(index) {
   const temp = state.temp_storage || [];
   const tempX = (columns/2+1.1)*2.2;
   temp.forEach((item,level) => {
+    if (skipItemId !== null && String(item.id) === String(skipItemId)) return;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.58,0.92),new THREE.MeshStandardMaterial({color:0xc084fc}));
     mesh.position.set(tempX,0.38+level*0.62,0);
     mesh.castShadow=true; dynamicGroup.add(mesh);
@@ -174,7 +204,7 @@ function drawFrame(index) {
     dynamicGroup.add(label);
   });
   const incoming = state.incoming_item;
-  if (incoming) {
+  if (incoming && !(skipItemId !== null && String(incoming.id) === String(skipItemId))) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.58,0.92),new THREE.MeshStandardMaterial({color:0x94a3b8,emissive:0x1e293b,emissiveIntensity:0.08}));
     mesh.position.set(0,0.38,-(rows/2+1.1)*2.2);
     dynamicGroup.add(mesh);
@@ -186,6 +216,38 @@ function drawFrame(index) {
   counter.textContent = 'Frame '+currentFrame+' / '+(snapshots.length-1);
   const event = events[currentFrame-1];
   eventLabel.textContent = event ? (event.event_type+' · '+event.item_id+' · '+event.source+' → '+event.destination) : 'Initial state';
+}
+function animateTransition(index, durationMs) {
+  const event = events[index-1];
+  if (!event) { drawFrame(index); return; }
+  const before = snapshots[index-1];
+  const after = snapshots[index];
+  const from = itemPosition(before,event.item_id) || new THREE.Vector3(0,0.38,-4);
+  const to = itemPosition(after,event.item_id) || new THREE.Vector3(0,0.38,5);
+  const item = event.item || {id:event.item_id,priority:1};
+  const token = ++transitionToken;
+  drawFrame(index, event.item_id);
+  const moving = new THREE.Mesh(
+    new THREE.BoxGeometry(1.08,0.58,0.92),
+    new THREE.MeshStandardMaterial({color:priorityColor(item.priority),roughness:0.62})
+  );
+  moving.position.copy(from);
+  moving.castShadow=true;
+  dynamicGroup.add(moving);
+  const label=textSprite(event.item_id);
+  label.position.set(from.x,from.y,from.z+0.48);
+  dynamicGroup.add(label);
+  const started=performance.now();
+  function tick(now) {
+    if (token !== transitionToken) return;
+    const progress=Math.min(1,(now-started)/Math.max(1,durationMs));
+    const eased=progress*progress*(3-2*progress);
+    moving.position.lerpVectors(from,to,eased);
+    label.position.set(moving.position.x,moving.position.y,moving.position.z+0.48);
+    if (progress < 1) requestAnimationFrame(tick);
+    else drawFrame(index);
+  }
+  requestAnimationFrame(tick);
 }
 function resize() {
   const width=root.clientWidth, height=root.clientHeight;
@@ -200,6 +262,7 @@ function animate() {
 }
 function stop() {
   playing=false; playButton.textContent='Play';
+  transitionToken++;
   if (timer) clearInterval(timer);
   timer=null;
 }
@@ -209,7 +272,8 @@ function start() {
   playing=true; playButton.textContent='Pause';
   timer=setInterval(() => {
     if (currentFrame >= snapshots.length-1) { stop(); return; }
-    drawFrame(currentFrame+1);
+    const nextFrame=currentFrame+1;
+    animateTransition(nextFrame,Number(speed.value)*0.72);
   },Number(speed.value));
 }
 const initialStacks = snapshots[0].stacks || [];
