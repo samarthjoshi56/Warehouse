@@ -109,17 +109,29 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
         label="Live 3D warehouse",
         html_template='<iframe title="Live 3D warehouse viewer" style="width:100%;height:760px;border:0;border-radius:10px;background:#f3f6fa"></iframe>',
         js_on_load="""
-            const frame = element.querySelector('iframe');
-            const sendRecording = () => {
-                if (!frame.contentWindow || !props.value) return;
+            let activeFrame = null;
+            let viewerShell = null;
+            const postRecording = frame => {
+                if (!frame?.contentWindow || !props.value) return;
                 frame.contentWindow.postMessage({
                     type: 'warehouse-recording',
                     recording: JSON.parse(props.value)
                 }, '*');
             };
-            frame.srcdoc = await server.viewer_shell();
-            frame.addEventListener('load', sendRecording);
-            watch('value', sendRecording);
+            const attachViewer = async () => {
+                const frame = element.querySelector('iframe');
+                if (!frame) return;
+                if (!viewerShell) viewerShell = await server.viewer_shell();
+                if (frame !== activeFrame) {
+                    activeFrame = frame;
+                    frame.addEventListener('load', () => postRecording(frame));
+                    frame.srcdoc = viewerShell;
+                } else {
+                    postRecording(frame);
+                }
+            };
+            await attachViewer();
+            watch('value', attachViewer);
         """,
         server_functions=[render_viewer_shell],
     )
