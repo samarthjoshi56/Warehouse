@@ -106,3 +106,68 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+def test_real_gradio_app_streams_live_viewer_updates():
+    """Exercise the actual Gradio Blocks app, not only a standalone replay page."""
+    import app as warehouse_app
+    from playwright.sync_api import expect
+
+    launch_result = warehouse_app.demo.launch(
+        server_name="127.0.0.1",
+        server_port=0,
+        prevent_thread_lock=True,
+        quiet=True,
+    )
+    local_url = launch_result[1]
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                headless=True,
+                args=["--no-sandbox", "--enable-webgl", "--use-gl=angle",
+                      "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+            )
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(local_url, wait_until="domcontentloaded", timeout=60000)
+
+                viewer = page.frame_locator('iframe[title="Live 3D warehouse viewer"]')
+                expect(viewer.locator("#scene canvas")).to_have_count(1, timeout=60000)
+                expect(viewer.locator("#counter")).to_have_text("Frame 0 / 0")
+
+                page.get_by_role("button", name="Run episode").click()
+                page.wait_for_function("""
+                    () => {
+                      const frame = document.querySelector(
+                        'iframe[title="Live 3D warehouse viewer"]'
+                      );
+                      const counter = frame?.contentDocument?.querySelector("#counter");
+                      if (!counter) return false;
+                      const match = counter.textContent.match(/Frame (\\d+) \\/ (\\d+)/);
+                      return Boolean(match && Number(match[2]) > 0);
+                    }
+                """, timeout=60000)
+
+                page.wait_for_function("""
+                    () => {
+                      const frame = document.querySelector(
+                        'iframe[title="Live 3D warehouse viewer"]'
+                      );
+                      const metrics = frame?.contentDocument?.querySelector("#metrics");
+                      return Boolean(metrics && metrics.textContent.includes("retrieved"));
+                    }
+                """, timeout=60000)
+
+                expect(viewer.locator("#scene canvas")).to_have_count(1)
+                viewer.locator("#viewMode").select_option("2d")
+                expect(viewer.locator("#view2d")).to_be_visible()
+                expect(viewer.locator("#view2d")).to_contain_text("Stack 0")
+                viewer.locator("#viewMode").select_option("3d")
+                expect(viewer.locator("#scene canvas")).to_have_count(1)
+                assert not errors, "Gradio browser errors: " + "; ".join(errors)
+            finally:
+                browser.close()
+    finally:
+        warehouse_app.demo.close()
