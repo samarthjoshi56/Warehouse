@@ -17,7 +17,7 @@ BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrie
 POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if CHECKPOINT.exists() else [])
 
 
-def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
+def run_demo_live(policy_name: str, scenario: str, num_items: int, seed: int):
     config = WarehouseConfig(num_items=int(num_items), scenario=scenario)
     env = WarehouseEnv(config)
     obs, reset_info = env.reset(seed=int(seed))
@@ -72,6 +72,22 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     metrics["agent_decisions"] = steps
     yield env.render(), metrics, render_recording_html(env.recorder.to_dict())
 
+def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
+    """Synchronous compatibility entry point for tests and non-streaming callers."""
+    latest = None
+    for latest in run_demo_live(policy_name, scenario, num_items, seed):
+        pass
+    if latest is None:
+        raise RuntimeError("The warehouse episode produced no state")
+    state, metrics, html = latest
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
+    ) as playback_file:
+        playback_file.write(html)
+        playback_path = playback_file.name
+    return state, metrics, playback_path
+
+
 with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     gr.Markdown("# Smart Warehouse Storage Optimisation Agent")
     gr.Markdown("Compare warehouse placement strategies. The primary metric is the number of reshuffling operations. Each run includes a 3D replay of the recorded simulator transitions.")
@@ -87,7 +103,7 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
         metrics = gr.JSON(label="Episode metrics")
     gr.Markdown("The 3D warehouse updates after each simulator action. The Python simulator remains the source of truth.")
     playback = gr.HTML(label="Live 3D warehouse")
-    run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
+    run.click(run_demo_live, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
     gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
 
 if __name__ == "__main__":
