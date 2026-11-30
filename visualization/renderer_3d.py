@@ -43,6 +43,16 @@ _HTML = r"""<!doctype html>
   .footer { display: flex; flex-wrap: wrap; gap: 12px; padding: 9px 12px; background: white; border: 1px solid #d9e1ec; border-top: 0; border-radius: 0 0 10px 10px; }
   #event { color: #475569; }
   .legend { margin-left: auto; color: #475569; }
+  #workspace { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:10px; }
+  #scene,#view2d { height:480px; min-width:0; background:#eaf1f8; border:1px solid #d9e1ec; overflow:hidden; }
+  #view2d { display:none; overflow:auto; padding:12px; background:#f8fafc; }
+  #sidepanel { background:white; border:1px solid #d9e1ec; padding:12px; overflow:auto; max-height:480px; }
+  #sidepanel h3 { margin:4px 0 8px; font-size:14px; }
+  #selected { min-height:92px; color:#475569; font-size:12px; white-space:pre-wrap; }
+  #queue { padding-left:18px; font-size:12px; }
+  .capacity { font-size:11px; color:#475569; margin:4px 0 10px; }
+  .toolbar select { max-width:130px; }
+  @media(max-width:760px) { #workspace { grid-template-columns:1fr; } #sidepanel { max-height:240px; } #scene,#view2d { height:400px; } }
 </style>
 </head>
 <body>
@@ -54,8 +64,20 @@ _HTML = r"""<!doctype html>
     <input id="frame" type="range" min="0" max="0" value="0">
     <select id="speed" aria-label="Playback speed"><option value="1000">0.5×</option><option value="500" selected>1×</option><option value="200">2.5×</option><option value="100">5×</option></select>
     <span id="counter">Frame 0 / 0</span>
+    <label>View <select id="viewMode" aria-label="Warehouse view"><option value="3d">3D</option><option value="2d">2D</option></select></label>
   </div>
-  <div id="scene" aria-label="Interactive 3D warehouse scene"></div>
+  <div id="workspace">
+    <div>
+      <div id="scene" aria-label="Interactive 3D warehouse scene"></div>
+      <div id="view2d" aria-label="2D warehouse view"></div>
+    </div>
+    <aside id="sidepanel">
+      <h3>Selected item</h3><div id="selected">Select an item in the warehouse to inspect it.</div>
+      <h3>Warehouse capacity</h3><div id="capacity" class="capacity"></div>
+      <h3>Retrieval queue</h3><ol id="queue"></ol>
+      <h3>Episode metrics</h3><div id="metrics" class="capacity"></div>
+    </aside>
+  </div>
   <div class="footer"><span id="time">Simulation time: 0</span><span id="event">Initial state</span><span class="legend">Drag to orbit · Scroll to zoom · Priority is shown by item colour</span></div>
 </div>
 <script type="importmap">
@@ -189,6 +211,7 @@ function drawFrame(index, skipItemId=null, preserveTransition=false) {
       );
       mesh.position.set(x,0.38+level*0.62,z);
       mesh.castShadow=true; mesh.receiveShadow=true;
+      mesh.userData = {item, location:'Stack '+i, level, itemId:String(item.id)};
       dynamicGroup.add(mesh);
       const label = textSprite(item.id);
       label.position.set(x,0.38+level*0.62,z+0.48);
@@ -201,6 +224,7 @@ function drawFrame(index, skipItemId=null, preserveTransition=false) {
     if (skipItemId !== null && String(item.id) === String(skipItemId)) return;
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.58,0.92),new THREE.MeshStandardMaterial({color:0xc084fc}));
     mesh.position.set(tempX,0.38+level*0.62,0);
+    mesh.userData = {item, location:'Temporary storage', level, itemId:String(item.id)};
     mesh.castShadow=true; dynamicGroup.add(mesh);
     const label=textSprite(item.id);
     label.position.set(tempX,0.38+level*0.62,0.48);
@@ -210,12 +234,29 @@ function drawFrame(index, skipItemId=null, preserveTransition=false) {
   if (incoming && !(skipItemId !== null && String(incoming.id) === String(skipItemId))) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.08,0.58,0.92),new THREE.MeshStandardMaterial({color:0x94a3b8,emissive:0x1e293b,emissiveIntensity:0.08}));
     mesh.position.set(0,0.38,-(rows/2+1.1)*2.2);
+    mesh.userData = {item:incoming, location:'Incoming', level:0, itemId:String(incoming.id)};
     dynamicGroup.add(mesh);
     const label=textSprite('In: '+incoming.id);
     label.position.set(0,0.95,-(rows/2+1.1)*2.2);
     dynamicGroup.add(label);
   }
   timeLabel.textContent = 'Simulation time: '+(state.sim_time ?? 0);
+  const stackCapacity = Number(state.stack_capacity || 5);
+  const tempCapacity = Number(state.temp_capacity || 0);
+  const occupied = stacks.reduce((sum, stack) => sum + stack.length, 0);
+  document.getElementById('capacity').textContent =
+    stacks.map((stack, i) => 'Stack '+i+': '+stack.length+'/'+stackCapacity).join(' · ') +
+    ' | Temporary: '+temp.length+'/'+tempCapacity+' | Total: '+occupied;
+  const queue = document.getElementById('queue');
+  queue.replaceChildren();
+  (state.retrieval_queue || []).forEach(entry => {
+    const li = document.createElement('li');
+    li.textContent = entry.item_id+' · due '+entry.due_time+' · priority '+entry.priority;
+    queue.appendChild(li);
+  });
+  const metrics = state.metrics || {};
+  document.getElementById('metrics').textContent =
+    Object.entries(metrics).map(([key,value]) => key+': '+value).join(' | ') || 'No metrics recorded';
   counter.textContent = 'Frame '+currentFrame+' / '+(snapshots.length-1);
   const event = events[currentFrame-1];
   eventLabel.textContent = event ? (event.event_type+' · '+event.item_id+' · '+event.source+' → '+event.destination) : 'Initial state';
@@ -296,6 +337,64 @@ playButton.addEventListener('click',()=>playing?stop():start());
 document.getElementById('back').addEventListener('click',()=>{stop();drawFrame(currentFrame-1);});
 document.getElementById('forward').addEventListener('click',()=>{stop();drawFrame(currentFrame+1);});
 speed.addEventListener('change',()=>{if(playing){stop();start();}});
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+renderer.domElement.addEventListener('click', event => {
+  const bounds = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((event.clientX-bounds.left)/bounds.width)*2-1;
+  pointer.y = -((event.clientY-bounds.top)/bounds.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hit = raycaster.intersectObjects(dynamicGroup.children,true).find(x => x.object.userData.item);
+  const panel = document.getElementById('selected');
+  if (!hit) { panel.textContent='No item selected.'; return; }
+  const data = hit.object.userData;
+  const item = data.item || {};
+  panel.textContent = [
+    'ID: '+(item.id ?? data.itemId),
+    'Location: '+data.location,
+    'Level: '+(data.level+1),
+    'Priority: '+(item.priority ?? 'unknown'),
+    'Expected retrieval: '+(item.expected_retrieval_time ?? 'hidden'),
+    'Status: '+(item.status ?? 'stored'),
+    'Compatible groups: '+(item.compatible_groups ?? 'not recorded')
+  ].join('\\n');
+});
+function render2D(state) {
+  const target=document.getElementById('view2d');
+  target.replaceChildren();
+  const heading=document.createElement('h3');
+  heading.textContent='Warehouse at time '+(state.sim_time ?? 0);
+  target.appendChild(heading);
+  const grid=document.createElement('div');
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;';
+  (state.stacks || []).forEach((stack,index)=>{
+    const card=document.createElement('section');
+    card.style.cssText='border:1px solid #94a3b8;border-radius:6px;padding:8px;background:white;min-height:90px;';
+    const title=document.createElement('strong');
+    title.textContent='Stack '+index+' ('+stack.length+'/'+(state.stack_capacity || 5)+')';
+    card.appendChild(title);
+    stack.slice().reverse().forEach(item=>{
+      const row=document.createElement('div');
+      row.style.cssText='margin-top:5px;padding:5px;background:#dbeafe;border-radius:4px;font-size:12px;';
+      row.textContent=item.id+' · P'+item.priority;
+      card.appendChild(row);
+    });
+    grid.appendChild(card);
+  });
+  const temp=document.createElement('section');
+  temp.style.cssText='border:1px solid #b45309;border-radius:6px;padding:8px;background:#fffbeb;';
+  temp.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0+ ')');
+  grid.appendChild(temp);
+  target.appendChild(grid);
+}
+document.getElementById('viewMode').addEventListener('change',event=>{
+  const twoD=event.target.value==='2d';
+  document.getElementById('scene').style.display=twoD?'none':'block';
+  document.getElementById('view2d').style.display=twoD?'block':'none';
+  if(twoD) render2D(snapshots[currentFrame]);
+  else resize();
+});
+const originalDrawFrame=drawFrame;
 window.addEventListener('resize',resize);
 resize(); drawFrame(0); animate();
 </script>
