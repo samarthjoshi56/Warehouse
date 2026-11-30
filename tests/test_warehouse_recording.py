@@ -1,3 +1,5 @@
+import numpy as np
+
 from environment.config import WarehouseConfig
 from environment.warehouse import WarehouseEnv
 
@@ -118,6 +120,8 @@ def test_environment_records_failed_incompatible_arrival():
         seed=0,
     )
     env = WarehouseEnv(config)
+    # Force the no-compatible-stack path. Do not depend on the generated item group.
+    env._mask_for = lambda item: np.zeros(config.num_stacks, dtype=np.int8)
     observation, reset_info = env.reset(seed=0)
 
     assert reset_info["terminated"] is True
