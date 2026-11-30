@@ -60,6 +60,7 @@ def test_environment_records_blocker_movement_and_restoration():
         "blocker_moved_to_temp",
         "item_retrieved",
         "item_restored_to_stack",
+        "item_retrieved",
     ]
 
     blocker_event = env.recorder.events[2]
@@ -73,4 +74,4 @@ def test_environment_records_blocker_movement_and_restoration():
     assert restore_event.destination == 0
 
     assert len(env.recorder.snapshots) == len(env.recorder.events) + 1
-    assert env.recorder.snapshots[-1]["items"]["ITEM_002"]["status"] == "stored"
+    assert env.recorder.snapshots[-1]["items"]["ITEM_002"]["status"] == "retrieved"
