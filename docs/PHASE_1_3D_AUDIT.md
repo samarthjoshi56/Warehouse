@@ -111,7 +111,7 @@ The environment has no public action/event history. The renderer cannot currentl
 The Gradio app returns a final text rendering. A new frontend and playback interface are required.
 
 ### P1 — Observation comparison evaluator can stop early
-In `training/compare_observation_versions.py`, `evaluate_checkpoint()` breaks when the action mask is empty. The shared `evaluation/runner.py` instead calls `env.step(0)` in this condition so the environment can resolve its no-current-action state. The two evaluation paths are inconsistent. Add a regression test and establish correct terminal behaviour before relying on comparison results.
+In `training/compare_observation_versions.py`, `evaluate_checkpoint()` breaks when the action mask is empty. The shared `evaluation/runner.py` instead calls `env.step(0)` in this condition. The two evaluation paths handle this state differently. The impact depends on whether the environment has already entered its terminal state; add a focused regression test and establish the expected behaviour before changing either path.
 
 ### P1 — Python version mismatch
 The Space README metadata declares Python 3.10. Both GitHub Actions workflows set up Python 3.11. Select one supported version and align Space metadata, CI and local instructions.
