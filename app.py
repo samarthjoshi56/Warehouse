@@ -10,7 +10,7 @@ from agents.dqn import DQNAgent, DQNConfig, flatten_observation
 from baselines.strategies import RandomPlacement, FirstFit, GreedyMinHeight, EarliestRetrievalFirst, ImprovedGreedy
 from environment.config import WarehouseConfig
 from environment.warehouse import WarehouseEnv
-from visualization.renderer_3d import render_recording_html
+from visualization.renderer_3d import render_recording_html, render_viewer_shell
 
 CHECKPOINT = Path("artifacts/dqn_warehouse.pt")
 BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrieval First", "Improved Greedy"]
@@ -66,11 +66,11 @@ def run_demo_live(policy_name: str, scenario: str, num_items: int, seed: int):
         live_metrics = env.get_metrics()
         live_metrics["episode_return"] = round(total_reward, 4)
         live_metrics["agent_decisions"] = steps
-        yield env.render(), live_metrics, render_recording_html(env.recorder.to_dict(), start_at_latest=True)
+        yield env.render(), live_metrics, json.dumps(env.recorder.to_dict(), separators=(",", ":"))
     metrics = env.get_metrics()
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
-    yield env.render(), metrics, render_recording_html(env.recorder.to_dict())
+    yield env.render(), metrics, json.dumps(env.recorder.to_dict(), separators=(",", ":"))
 
 def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     """Synchronous compatibility entry point for tests and non-streaming callers."""
@@ -79,7 +79,8 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
         pass
     if latest is None:
         raise RuntimeError("The warehouse episode produced no state")
-    state, metrics, html = latest
+    state, metrics, recording_json = latest
+    html = render_recording_html(json.loads(recording_json))
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
     ) as playback_file:
@@ -102,7 +103,26 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
         warehouse = gr.Textbox(label="Final warehouse state", lines=18, max_lines=24)
         metrics = gr.JSON(label="Episode metrics")
     gr.Markdown("The 3D warehouse updates after each simulator action. The Python simulator remains the source of truth.")
-    playback = gr.HTML(label="Live 3D warehouse")
+    playback = gr.HTML(
+        value=json.dumps({"snapshots": [{"sim_time": 0, "stacks": [], "temp_storage": [],
+                                        "incoming_item": None, "retrieval_queue": []}], "events": []}),
+        label="Live 3D warehouse",
+        html_template='<iframe title="Live 3D warehouse viewer" style="width:100%;height:760px;border:0;border-radius:10px;background:#f3f6fa"></iframe>',
+        js_on_load="""
+            const frame = element.querySelector('iframe');
+            const sendRecording = () => {
+                if (!frame.contentWindow || !props.value) return;
+                frame.contentWindow.postMessage({
+                    type: 'warehouse-recording',
+                    recording: JSON.parse(props.value)
+                }, '*');
+            };
+            frame.srcdoc = await server.viewer_shell();
+            frame.addEventListener('load', sendRecording);
+            watch('value', sendRecording);
+        """,
+        server_functions=[render_viewer_shell],
+    )
     run.click(run_demo_live, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
     gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
 
