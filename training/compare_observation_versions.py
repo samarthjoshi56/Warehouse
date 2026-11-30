@@ -11,9 +11,10 @@ METRICS = ("reshuffles", "retrieved", "failed", "unplaced", "total_retrieval_del
 
 def evaluate_episode(env, agent, seed: int):
     """Evaluate one episode, including environment transitions with no agent action."""
-    obs, _ = env.reset(seed=int(seed))
+    obs, reset_info = env.reset(seed=int(seed))
     total_reward = 0.0
-    terminated = truncated = False
+    terminated = bool(reset_info.get("terminated", False))
+    truncated = False
     while not (terminated or truncated):
         mask = np.asarray(obs["action_mask"], dtype=bool)
         # An empty mask means the environment has no placement decision to request.
