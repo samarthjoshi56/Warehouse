@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
+import tempfile
 import numpy as np
 import gradio as gr
 
@@ -66,7 +67,12 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     metrics = env.get_metrics()
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
-    return env.render(), metrics, render_recording_html(env.recorder.to_dict())
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
+    ) as playback_file:
+        playback_file.write(render_recording_html(env.recorder.to_dict()))
+        playback_path = playback_file.name
+    return env.render(), metrics, playback_path
 
 
 with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
@@ -82,7 +88,8 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     with gr.Row():
         warehouse = gr.Textbox(label="Final warehouse state", lines=18, max_lines=24)
         metrics = gr.JSON(label="Episode metrics")
-    playback = gr.HTML(label="3D warehouse playback")
+    gr.Markdown("Download the interactive 3D replay and open the HTML file in a browser. It uses Three.js from jsDelivr.")
+    playback = gr.File(label="Interactive 3D warehouse playback (HTML)")
     run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
     gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
 
