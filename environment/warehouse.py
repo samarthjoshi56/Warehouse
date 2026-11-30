@@ -82,6 +82,8 @@ class WarehouseEnv(gym.Env):
         self._episode_wall_start = time.perf_counter()
         self.recorder.start(self._recording_state())
         self._prepare_next_arrival(initial=True)
+        if not self.recorder.events:
+            self.recorder.refresh_initial_state(self._recording_state())
         self._assert_conservation()
         return self._observation(), {"seed": self.seed, "terminated": self._terminated}
 
@@ -220,8 +222,8 @@ class WarehouseEnv(gym.Env):
         reward = self._placement_reward(item, self.stacks[int(action)])
         self.stacks[int(action)].push(item)
         self.metrics.data.placements += 1
-        self._record_event("item_placed", item, "incoming", int(action))
         self.current_item = None
+        self._record_event("item_placed", item, "incoming", int(action))
         self.sim_time += 1
         self.metrics.data.elapsed_steps = self.sim_time
         self._process_due_retrievals()
