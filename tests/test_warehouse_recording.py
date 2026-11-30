@@ -95,6 +95,10 @@ def test_initial_and_placement_snapshots_do_not_duplicate_incoming_item():
 
     initial = env.recorder.snapshots[0]
     assert initial["incoming_item"]["id"] == env.current_item.id
+    assert initial["stack_capacity"] == config.stack_height
+    assert initial["temp_capacity"] == config.temp_capacity
+    assert isinstance(initial["retrieval_queue"], list)
+    assert initial["retrieval_queue"][0]["item_id"] == "ITEM_001"
 
     _place_current(env, 0)
     after_placement = env.recorder.snapshots[1]
