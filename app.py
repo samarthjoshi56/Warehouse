@@ -54,26 +54,23 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
             obs, reward, terminated, truncated, _ = env.step(0)
             total_reward += reward
             done = terminated or truncated
-            continue
-        if policy_name == "Trained DQN":
-            action = policy.select_action(obs, explore=False)
         else:
-            action = policy.select_action(obs, mask)
-        obs, reward, terminated, truncated, _ = env.step(action)
-        total_reward += reward
-        steps += 1
-        done = terminated or truncated
-
+            if policy_name == "Trained DQN":
+                action = policy.select_action(obs, explore=False)
+            else:
+                action = policy.select_action(obs, mask)
+            obs, reward, terminated, truncated, _ = env.step(action)
+            total_reward += reward
+            steps += 1
+            done = terminated or truncated
+        live_metrics = env.get_metrics()
+        live_metrics["episode_return"] = round(total_reward, 4)
+        live_metrics["agent_decisions"] = steps
+        yield env.render(), live_metrics, render_recording_html(env.recorder.to_dict())
     metrics = env.get_metrics()
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
-    ) as playback_file:
-        playback_file.write(render_recording_html(env.recorder.to_dict()))
-        playback_path = playback_file.name
-    return env.render(), metrics, playback_path
-
+    yield env.render(), metrics, render_recording_html(env.recorder.to_dict())
 
 with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     gr.Markdown("# Smart Warehouse Storage Optimisation Agent")
@@ -88,8 +85,8 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     with gr.Row():
         warehouse = gr.Textbox(label="Final warehouse state", lines=18, max_lines=24)
         metrics = gr.JSON(label="Episode metrics")
-    gr.Markdown("Download the interactive 3D replay and open the HTML file in a browser. It uses Three.js from jsDelivr.")
-    playback = gr.File(label="Interactive 3D warehouse playback (HTML)")
+    gr.Markdown("The 3D warehouse updates after each simulator action. The Python simulator remains the source of truth.")
+    playback = gr.HTML(label="Live 3D warehouse")
     run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
     gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
 
