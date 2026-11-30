@@ -383,7 +383,7 @@ function render2D(state) {
   });
   const temp=document.createElement('section');
   temp.style.cssText='border:1px solid #b45309;border-radius:6px;padding:8px;background:#fffbeb;';
-  temp.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0+ ')');
+  temp.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0)+')';
   grid.appendChild(temp);
   target.appendChild(grid);
 }
@@ -394,7 +394,6 @@ document.getElementById('viewMode').addEventListener('change',event=>{
   if(twoD) render2D(snapshots[currentFrame]);
   else resize();
 });
-const originalDrawFrame=drawFrame;
 window.addEventListener('resize',resize);
 resize(); drawFrame(0); animate();
 </script>
