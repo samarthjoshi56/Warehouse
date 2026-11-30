@@ -58,8 +58,11 @@ _HTML = r"""<!doctype html>
   <div id="scene" aria-label="Interactive 3D warehouse scene"></div>
   <div class="footer"><span id="time">Simulation time: 0</span><span id="event">Initial state</span><span class="legend">Drag to orbit · Scroll to zoom · Priority is shown by item colour</span></div>
 </div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
 const recording = __RECORDING_DATA__;
@@ -265,6 +268,7 @@ function stop() {
   transitionToken++;
   if (timer) clearInterval(timer);
   timer=null;
+  drawFrame(currentFrame);
 }
 function start() {
   if (playing) return;
