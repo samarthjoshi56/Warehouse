@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           git clone "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_ID}" hf-space
           cp README.md app.py requirements.txt hf-space/
-          cp -R agents baselines environment evaluation training docs hf-space/
+          cp -R agents baselines environment evaluation training visualization docs hf-space/
           if [ -f artifacts/dqn_warehouse.pt ]; then
             mkdir -p hf-space/artifacts
             cp artifacts/dqn_warehouse.pt hf-space/artifacts/
