@@ -1,1 +1,5 @@
-"""Visualisation package. Added in Phase 3."""
+"""Warehouse visualisation and deterministic playback support."""
+
+from .recorder import EpisodeRecorder, RecordedEvent
+
+__all__ = ["EpisodeRecorder", "RecordedEvent"]
