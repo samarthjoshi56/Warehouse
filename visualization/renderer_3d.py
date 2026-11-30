@@ -406,7 +406,7 @@ function render2D(state) {
       row.type='button';
       row.style.cssText='display:block;width:100%;margin-top:5px;padding:5px;background:#dbeafe;border:1px solid #bfdbfe;border-radius:4px;font-size:12px;text-align:left;';
       row.textContent=item.id+' · P'+item.priority;
-      row.addEventListener('click',()=>showItemDetails(item,'Stack '+index,stack.length-1-stack.indexOf(item)));
+      row.addEventListener('click',()=>showItemDetails(item,'Stack '+index,stack.indexOf(item)));
       card.appendChild(row);
     });
     grid.appendChild(card);
