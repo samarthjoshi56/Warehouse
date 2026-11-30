@@ -9,24 +9,31 @@ from environment.warehouse import WarehouseEnv
 
 METRICS = ("reshuffles", "retrieved", "failed", "unplaced", "total_retrieval_delay", "runtime_seconds", "return")
 
+def evaluate_episode(env, agent, seed: int):
+    """Evaluate one episode, including environment transitions with no agent action."""
+    obs, _ = env.reset(seed=int(seed))
+    total_reward = 0.0
+    terminated = truncated = False
+    while not (terminated or truncated):
+        mask = np.asarray(obs["action_mask"], dtype=bool)
+        # An empty mask means the environment has no placement decision to request.
+        # Step with a placeholder action so the environment can resolve its state.
+        action = agent.select_action(obs, explore=False) if mask.any() else 0
+        obs, reward, terminated, truncated, _ = env.step(action)
+        total_reward += float(reward)
+    return {"seed": int(seed), "return": total_reward, **env.get_metrics()}
+
+
 def evaluate_checkpoint(checkpoint: Path, scenario: str, observation_version: int, seeds: list[int]):
+    if not seeds:
+        raise ValueError("seeds must not be empty")
     env = WarehouseEnv(WarehouseConfig(scenario=scenario, observation_version=observation_version))
     obs, _ = env.reset(seed=seeds[0])
     agent = DQNAgent(flatten_observation(obs).size, env.action_space.n, DQNConfig())
     metadata = agent.load(str(checkpoint))
     if int(metadata.get("observation_version", 1)) != observation_version:
         raise ValueError(f"Checkpoint observation version mismatch: expected {observation_version}, got {metadata.get('observation_version')}")
-    rows=[]
-    for seed in seeds:
-        obs, _ = env.reset(seed=seed); total_reward=0.0; done=False
-        while not done:
-            mask=np.asarray(obs["action_mask"], dtype=bool)
-            if not mask.any(): break
-            action=agent.select_action(obs, explore=False)
-            obs,reward,terminated,truncated,_=env.step(action)
-            total_reward += float(reward); done=terminated or truncated
-        rows.append({"seed":seed,"return":total_reward,**env.get_metrics()})
-    return rows
+    return [evaluate_episode(env, agent, seed) for seed in seeds]
 
 def environment_seed_start_for_run(train_seed: int, episodes: int) -> int:
     """Allocate non-overlapping environment seed blocks to training runs."""
