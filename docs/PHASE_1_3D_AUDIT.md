@@ -172,4 +172,4 @@ The Phase 1 findings above describe the audited `main` revision. The feature bra
 
 Remaining non-blocking deployment risk: `requirements.txt` still uses open-ended minimum versions. Pinning the runtime dependency set should be done as a separate dependency-management change after selecting the Hugging Face Space runtime and confirming the target hardware. Hugging Face deployment itself remains unverified until the Space exists and the required GitHub Actions secrets are configured.
 
-Phase 1 is technically audited. The remaining unchecked items are validation tasks that should be completed before backend implementation is treated as ready.
+The Phase 1 audit and the branch-specific exit criteria above are complete. This does not mean the simulator has passed the full 38-case domain test specification: broader edge-case coverage remains incomplete, as tracked in `docs/PHASE_2_IMPLEMENTATION.md`. Do not treat the simulator as formally verified or production-ready.
