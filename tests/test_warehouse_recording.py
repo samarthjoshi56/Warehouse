@@ -102,3 +102,30 @@ def test_initial_and_placement_snapshots_do_not_duplicate_incoming_item():
         for stack in after_placement["stacks"]
         for item in stack
     )
+
+
+
+def test_environment_records_failed_incompatible_arrival():
+    config = WarehouseConfig(
+        num_stacks=1,
+        stack_height=2,
+        temp_capacity=1,
+        num_items=1,
+        num_groups=2,
+        stack_groups=(0,),
+        min_dwell_time=1,
+        max_dwell_time=1,
+        seed=0,
+    )
+    env = WarehouseEnv(config)
+    observation, reset_info = env.reset(seed=0)
+
+    assert reset_info["terminated"] is True
+    assert env.current_item is None
+    assert [event.event_type for event in env.recorder.events] == ["item_failed"]
+    event = env.recorder.events[0]
+    assert event.item_id == "ITEM_001"
+    assert event.source == "incoming"
+    assert event.destination == "failed"
+    assert len(env.recorder.snapshots) == 2
+    assert env.recorder.snapshots[-1]["items"]["ITEM_001"]["status"] == "failed"

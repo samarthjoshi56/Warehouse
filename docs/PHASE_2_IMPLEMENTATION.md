@@ -42,7 +42,7 @@
 - DQN action-mask and replay-buffer checks.
 - Statistical summary checks.
 
-The current repository contains 12 test modules and 46 directly declared `test_*` functions. Pytest may collect more cases when parametrized tests expand. This is not equivalent to the 38 test cases listed in the Phase 1 review documents. The remaining unit, integration, and edge-case specifications must be implemented before claiming full Phase 2 verification.
+The current repository contains 17 test modules. The latest expanded CI run collected and passed 69 tests. Parametrized tests expand the collected count beyond the directly declared test functions. This is not equivalent to full coverage of every case in the 38-case Phase 1 review specification; the remaining domain edge cases must still be tracked separately.
 
 ## Visual recording status
 

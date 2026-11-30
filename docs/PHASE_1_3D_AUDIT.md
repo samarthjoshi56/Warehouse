@@ -162,8 +162,14 @@ The browser renderer must be a presentation layer. It must not alter the Python 
 - [x] CI and deployment workflow inspected
 - [x] Latest workflow job outcomes inspected
 - [x] Development branch created from the audited `main` commit
-- [ ] Confirm the no-valid-action terminal behaviour with a focused regression test
-- [ ] Finalise the event schema against real transition paths
-- [ ] Align Python and dependency versions for deployment
+- [x] Confirm no-valid-action handling with focused tests for empty action masks and already-terminal reset states (`tests/test_observation_comparison.py`)
+- [x] Validate the event schema against placement, blocker movement, retrieval, restoration, failed arrival, and snapshot alignment (`tests/test_warehouse_recording.py`)
+- [x] Align the Space metadata, README instructions, and GitHub Actions on Python 3.11
+
+## 10. Resolution status on the development branch
+
+The Phase 1 findings above describe the audited `main` revision. The feature branch resolves the three Phase 1 exit criteria listed above. It also adds a browser-level Three.js smoke test and a 100-item Gradio replay test.
+
+Remaining non-blocking deployment risk: `requirements.txt` still uses open-ended minimum versions. Pinning the runtime dependency set should be done as a separate dependency-management change after selecting the Hugging Face Space runtime and confirming the target hardware. Hugging Face deployment itself remains unverified until the Space exists and the required GitHub Actions secrets are configured.
 
 Phase 1 is technically audited. The remaining unchecked items are validation tasks that should be completed before backend implementation is treated as ready.
