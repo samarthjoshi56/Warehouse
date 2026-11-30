@@ -117,11 +117,12 @@ function textSprite(text, color='#172033') {
 }
 function clearGroup(group) {
   while (group.children.length) {
-    const child = group.children.pop();
+    const child = group.children[0];
+    group.remove(child);
     child.traverse?.(node => {
       node.geometry?.dispose?.();
-      if (Array.isArray(node.material)) node.material.forEach(m=>m.dispose?.());
-      else node.material?.dispose?.();
+      if (Array.isArray(node.material)) node.material.forEach(m=>{m.map?.dispose?.();m.dispose?.();});
+      else {node.material?.map?.dispose?.();node.material?.dispose?.();}
     });
   }
 }
@@ -146,11 +147,9 @@ function drawFrame(index) {
   const count = stacks.length;
   const columns = Math.max(1,Math.ceil(Math.sqrt(count)));
   const rows = Math.ceil(count/columns);
-  const positions = [];
   stacks.forEach((items,i) => {
     const x = (i%columns - (columns-1)/2)*2.2;
     const z = (Math.floor(i/columns) - (rows-1)/2)*2.2;
-    positions.push([x,z]);
     items.forEach((item,level) => {
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(1.08,0.58,0.92),
