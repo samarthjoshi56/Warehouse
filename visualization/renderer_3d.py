@@ -213,6 +213,16 @@ function start() {
     drawFrame(currentFrame+1);
   },Number(speed.value));
 }
+const initialStacks = snapshots[0].stacks || [];
+const initialColumns = Math.max(1,Math.ceil(Math.sqrt(initialStacks.length)));
+const initialRows = Math.ceil(initialStacks.length/initialColumns);
+initialStacks.forEach((stack,i) => {
+  const x=(i%initialColumns-(initialColumns-1)/2)*2.2;
+  const z=(Math.floor(i/initialColumns)-(initialRows-1)/2)*2.2;
+  addRack(x,z,i,0);
+});
+const tempRackX=(initialColumns/2+1.1)*2.2;
+addRack(tempRackX,0,'Temp',0);
 slider.max=String(snapshots.length-1);
 slider.addEventListener('input',()=>{stop();drawFrame(Number(slider.value));});
 playButton.addEventListener('click',()=>playing?stop():start());
