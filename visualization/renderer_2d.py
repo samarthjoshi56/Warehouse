@@ -24,7 +24,7 @@ def render_snapshot_svg(
     temp_items = snapshot.get("temp_storage", [])
     incoming = snapshot.get("incoming_item")
     stack_count = len(stacks)
-    max_height = max((len(stack) for stack in stacks), default=1)
+    max_height = max([len(stack) for stack in stacks] + [len(temp_items), 1])
     gap = 14
     label_height = 30
     temp_width = cell_width + 22
