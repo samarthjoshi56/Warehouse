@@ -12,7 +12,7 @@ A reinforcement-learning project that learns item-placement policies for a stack
 ## Current status
 
 - **Phase 1:** Repository and 3D integration audit completed. See `docs/PHASE_1_3D_AUDIT.md` for verified findings and remaining validation items.
-- **Phase 2:** Warehouse simulator, event handling, temporary storage, restoration, five heuristic baselines, and automated tests implemented.
+- **Phase 2:** Warehouse simulator, event recording, state snapshots, 2D SVG rendering, and interactive Three.js playback are implemented. The Gradio demo provides a downloadable HTML replay for each episode.
 - **Phase 3:** Masked Double DQN, replay buffer, training loop, checkpointing, and held-out evaluation implemented. A trained checkpoint must be generated locally; no unvalidated weights are committed.
 - **Phase 4:** Interactive Gradio application is provided for baseline and optional trained-DQN demonstrations.
 
@@ -24,7 +24,7 @@ agents/          Agent interfaces and masked DQN
 baselines/       Random, First Fit, ERF, Min Height, Improved Greedy
 training/        Replay buffer, DQN training and evaluation
 evaluation/     Episode runner and statistical reporting
-visualization/   Warehouse visualisation helpers
+visualization/   Event recording, 2D SVG and Three.js playback
 app.py           Gradio demo entry point
 docs/            Phase 1 specifications and design audits
 tests/           Automated tests
