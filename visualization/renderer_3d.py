@@ -5,7 +5,7 @@ import json
 from typing import Any, Mapping
 
 
-def render_recording_html(recording: Mapping[str, Any]) -> str:
+def render_recording_html(recording: Mapping[str, Any], *, start_at_latest: bool = False) -> str:
     """Build a browser playback view from a recorder document.
 
     Three.js and OrbitControls load from jsDelivr at runtime. The Python
@@ -23,7 +23,9 @@ def render_recording_html(recording: Mapping[str, Any]) -> str:
         separators=(",", ":"),
         ensure_ascii=True,
     ).replace("</", "<\\/")
-    return _HTML.replace("__RECORDING_DATA__", payload)
+    html = _HTML.replace("__RECORDING_DATA__", payload)
+    initial_frame = "snapshots.length-1" if start_at_latest else "0"
+    return html.replace("drawFrame(0); animate();", "drawFrame(" + initial_frame + "); animate();")
 
 
 _HTML = r"""<!doctype html>
