@@ -69,6 +69,37 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
                     timeout=10000,
                 )
                 assert not page_errors, "Browser JavaScript errors: " + "; ".join(page_errors)
+
+                live_recording = {
+                    "snapshots": [
+                        {"sim_time": 0, "stacks": [[]], "temp_storage": [], "incoming_item": None},
+                        {"sim_time": 1, "stacks": [[{"id": "ITEM_B", "priority": 3}]],
+                         "temp_storage": [], "incoming_item": None},
+                        {"sim_time": 2, "stacks": [[{"id": "ITEM_B", "priority": 3}]],
+                         "temp_storage": [{"id": "ITEM_C", "priority": 1}],
+                         "incoming_item": None},
+                    ],
+                    "events": [
+                        {"sequence": 1, "event_type": "item_placed", "sim_time": 1,
+                         "item_id": "ITEM_B", "source": "incoming", "destination": 0,
+                         "item": {"id": "ITEM_B", "priority": 3}},
+                        {"sequence": 2, "event_type": "blocker_moved_to_temp", "sim_time": 2,
+                         "item_id": "ITEM_C", "source": 0, "destination": "temp",
+                         "item": {"id": "ITEM_C", "priority": 1}},
+                    ],
+                }
+                page.evaluate(
+                    "recording => window.postMessage({type:'warehouse-recording',recording}, '*')",
+                    live_recording,
+                )
+                page.wait_for_function(
+                    "() => document.querySelector('#counter').textContent === 'Frame 2 / 2'"
+                )
+                page.locator("#viewMode").select_option("2d")
+                assert "ITEM_B" in page.locator("#view2d").inner_text()
+                assert "ITEM_C" in page.locator("#view2d").inner_text()
+                assert "Temporary storage (1/0)" in page.locator("#view2d").inner_text()
+                assert not page_errors, "Browser JavaScript errors after live update: " + "; ".join(page_errors)
             finally:
                 browser.close()
     finally:
