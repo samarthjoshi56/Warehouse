@@ -9,6 +9,7 @@ from agents.dqn import DQNAgent, DQNConfig, flatten_observation
 from baselines.strategies import RandomPlacement, FirstFit, GreedyMinHeight, EarliestRetrievalFirst, ImprovedGreedy
 from environment.config import WarehouseConfig
 from environment.warehouse import WarehouseEnv
+from visualization.renderer_3d import render_recording_html
 
 CHECKPOINT = Path("artifacts/dqn_warehouse.pt")
 BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrieval First", "Improved Greedy"]
@@ -65,12 +66,12 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     metrics = env.get_metrics()
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
-    return env.render(), metrics
+    return env.render(), metrics, render_recording_html(env.recorder.to_dict())
 
 
 with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     gr.Markdown("# Smart Warehouse Storage Optimisation Agent")
-    gr.Markdown("Compare warehouse placement strategies. The primary metric is the number of reshuffling operations.")
+    gr.Markdown("Compare warehouse placement strategies. The primary metric is the number of reshuffling operations. Each run includes a 3D replay of the recorded simulator transitions.")
     with gr.Row():
         policy = gr.Dropdown(POLICY_NAMES, value=POLICY_NAMES[0], label="Placement policy")
         scenario = gr.Dropdown(["A", "B", "C"], value="B", label="Information scenario")
@@ -81,7 +82,8 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
     with gr.Row():
         warehouse = gr.Textbox(label="Final warehouse state", lines=18, max_lines=24)
         metrics = gr.JSON(label="Episode metrics")
-    run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics])
+    playback = gr.HTML(label="3D warehouse playback")
+    run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics, playback])
     gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
 
 if __name__ == "__main__":
