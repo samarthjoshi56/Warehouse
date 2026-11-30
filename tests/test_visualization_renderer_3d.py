@@ -41,6 +41,12 @@ def test_three_js_renderer_includes_playback_controls_and_snapshot_data():
     assert "ITEM_002" in html
     assert "item_placed" in html
     assert "Simulation time:" in html
+    assert 'id="viewMode"' in html
+    assert 'id="selected"' in html
+    assert 'id="capacity"' in html
+    assert 'id="queue"' in html
+    assert "function render2D" in html
+    assert "Raycaster" in html
 
 
 def test_three_js_renderer_escapes_script_termination_in_recorded_data():
