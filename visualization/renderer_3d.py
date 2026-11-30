@@ -369,22 +369,24 @@ renderer.domElement.addEventListener('click', event => {
     while(node && !node.userData.item) node=node.parent;
     return Boolean(node && node.userData.item);
   });
-  const panel = document.getElementById('selected');
-  if (!hit) { panel.textContent='No item selected.'; return; }
+  if (!hit) { document.getElementById('selected').textContent='No item selected.'; return; }
   let selectedNode=hit.object;
   while(selectedNode && !selectedNode.userData.item) selectedNode=selectedNode.parent;
   const data = selectedNode.userData;
-  const item = data.item || {};
+  showItemDetails(data.item, data.location, data.level);
+});
+function showItemDetails(item, location, level) {
+  const panel = document.getElementById('selected');
   panel.textContent = [
-    'ID: '+(item.id ?? data.itemId),
-    'Location: '+data.location,
-    'Level: '+(data.level+1),
+    'ID: '+(item.id ?? 'unknown'),
+    'Location: '+location,
+    'Level: '+(level+1),
     'Priority: '+(item.priority ?? 'unknown'),
     'Expected retrieval: '+(item.expected_retrieval_time ?? 'hidden'),
     'Status: '+(item.status ?? 'stored'),
     'Compatible groups: '+(item.compatible_groups ?? 'not recorded')
   ].join('\\n');
-});
+}
 function render2D(state) {
   const target=document.getElementById('view2d');
   target.replaceChildren();
@@ -400,9 +402,11 @@ function render2D(state) {
     title.textContent='Stack '+index+' ('+stack.length+'/'+(state.stack_capacity || 5)+')';
     card.appendChild(title);
     stack.slice().reverse().forEach(item=>{
-      const row=document.createElement('div');
-      row.style.cssText='margin-top:5px;padding:5px;background:#dbeafe;border-radius:4px;font-size:12px;';
+      const row=document.createElement('button');
+      row.type='button';
+      row.style.cssText='display:block;width:100%;margin-top:5px;padding:5px;background:#dbeafe;border:1px solid #bfdbfe;border-radius:4px;font-size:12px;text-align:left;';
       row.textContent=item.id+' · P'+item.priority;
+      row.addEventListener('click',()=>showItemDetails(item,'Stack '+index,stack.length-1-stack.indexOf(item)));
       card.appendChild(row);
     });
     grid.appendChild(card);
@@ -413,9 +417,11 @@ function render2D(state) {
   tempTitle.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0)+')';
   temp.appendChild(tempTitle);
   (state.temp_storage || []).forEach(item=>{
-    const row=document.createElement('div');
-    row.style.cssText='margin-top:5px;padding:5px;background:#fef3c7;border-radius:4px;font-size:12px;';
+    const row=document.createElement('button');
+    row.type='button';
+    row.style.cssText='display:block;width:100%;margin-top:5px;padding:5px;background:#fef3c7;border:1px solid #fde68a;border-radius:4px;font-size:12px;text-align:left;';
     row.textContent=item.id+' · P'+item.priority;
+    row.addEventListener('click',()=>showItemDetails(item,'Temporary storage',level));
     temp.appendChild(row);
   });
   grid.appendChild(temp);
