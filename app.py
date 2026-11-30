@@ -66,7 +66,7 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
         live_metrics = env.get_metrics()
         live_metrics["episode_return"] = round(total_reward, 4)
         live_metrics["agent_decisions"] = steps
-        yield env.render(), live_metrics, render_recording_html(env.recorder.to_dict())
+        yield env.render(), live_metrics, render_recording_html(env.recorder.to_dict(), start_at_latest=True)
     metrics = env.get_metrics()
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
