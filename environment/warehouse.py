@@ -31,7 +31,7 @@ from .temp_storage import TempStorage
 from .metrics import MetricsTracker
 from .retrieval import RetrievalEngine
 from .state import WarehouseState
-from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError
+from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError, InsufficientTemporaryStorageError
 from visualization.recorder import EpisodeRecorder
 
 
@@ -199,7 +199,30 @@ class WarehouseEnv(gym.Env):
             self._deferred.pop(item.id, None)
             if item.status in {"retrieved", "failed"}:
                 continue
-            blockers, duration = self.retrieval_engine.retrieve(item, self.sim_time)
+            # Count only an actual dispatch attempt. Dormant events that fail
+            # the resource-feasibility check above do not consume K_defer.
+            self._feasible_failures[item.id] = self._feasible_failures.get(item.id, 0) + 1
+            try:
+                blockers, duration = self.retrieval_engine.retrieve(item, self.sim_time)
+            except InsufficientTemporaryStorageError:
+                attempts = self._feasible_failures[item.id]
+                if attempts >= self.config.max_feasible_dispatch_failures:
+                    # The target remains physically stored, but is terminally
+                    # classified as unretrievable. Conservation still counts its
+                    # occupied stack/temp slot exactly once.
+                    item.status = "unretrievable"
+                    self.metrics.data.failed += 1
+                    self._deferred.pop(item.id, None)
+                    self._feasible_failures.pop(item.id, None)
+                    self._record_event("item_failed", item, item.location, "unretrievable")
+                    self._assert_conservation()
+                    continue
+                self._retrieval_events.append(selected)
+                if item.id not in self._deferred:
+                    self.metrics.data.deferred_retrievals += 1
+                self._deferred[item.id] = selected
+                break
+            self._feasible_failures.pop(item.id, None)
             completion_time = self.sim_time + duration
             delay = (
                 max(0, completion_time - item.expected_retrieval_time)
