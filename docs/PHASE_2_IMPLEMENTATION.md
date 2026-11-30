@@ -52,11 +52,12 @@ The current repository contains 12 test modules and 46 directly declared `test_*
 - The recorder exports a JSON-serialisable document with schema version 1.
 - The 2D renderer converts a recorded snapshot into standalone SVG.
 - The Three.js renderer creates a 3D scene from recorded snapshots. It provides play/pause, step forward/back, frame seeking, playback speed, camera orbit, and zoom. During continuous playback, it interpolates the event item's position between the previous and next snapshots.
-- The CI workflow installs Chromium and Playwright, then checks that the 3D scene creates a WebGL canvas and that playback advances a frame.
-- The Gradio integration test runs a seeded 100-item Scenario C episode, checks retrieval and failure metrics, and enforces a 20 MiB HTML replay size ceiling.
+- Browser validation uses Playwright with headless Chromium and software WebGL. It confirms that the scene creates a visible canvas, playback advances to the next frame, and the page has no uncaught JavaScript errors.
+- The Gradio integration test runs a seeded 100-item Scenario C episode, checks that all 100 items are retrieved with no failures or unplaced items, and enforces a 20 MiB HTML replay size ceiling.
+- The expanded GitHub Actions run completed successfully: Python compilation passed and pytest reported **69 passed**. This run included the browser smoke test and 100-item replay test.
 - The Gradio demo now returns an interactive HTML playback file with the episode metrics. Open the downloaded file in a browser to use the 3D controls.
 - Three.js and OrbitControls load from jsDelivr. The 3D view therefore requires browser network access to that CDN.
-- The feature-branch CI run passed Python compilation and pytest. The deployment job was skipped for the pull-request event, as intended. Browser-level WebGL and 100-item replay checks are included in the expanded CI workflow and must pass on the latest commit before validation is complete.
+- The latest feature-branch CI run passed Python compilation and all 69 pytest tests, including browser-level WebGL and 100-item replay checks. The deployment job was skipped for the pull-request event, as intended.
 ## Known limitations
 
 1. Scenario C exposes a finite lookahead buffer, not the complete future scheduler state. It is an approximation, not a strict MDP guarantee.
