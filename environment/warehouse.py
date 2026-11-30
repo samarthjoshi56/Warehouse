@@ -31,7 +31,7 @@ from .temp_storage import TempStorage
 from .metrics import MetricsTracker
 from .retrieval import RetrievalEngine
 from .state import WarehouseState
-from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError, InsufficientTemporaryStorageError
+from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError, InsufficientTemporaryStorageError, DuplicateItemError
 from visualization.recorder import EpisodeRecorder
 
 
@@ -252,6 +252,11 @@ class WarehouseEnv(gym.Env):
             self.metrics.data.invalid_actions += 1
             raise InvalidActionError(f"Action {action} is invalid for item {item.id}; valid mask={mask.tolist()}")
 
+        if (
+            any(existing.id == item.id for stack in self.stacks for existing in stack.items)
+            or self.temp_storage.get(item.id) is not None
+        ):
+            raise DuplicateItemError(f"Item {item.id} is already present in the warehouse")
         reward = self._placement_reward(item, self.stacks[int(action)])
         self.stacks[int(action)].push(item)
         self.metrics.data.placements += 1
