@@ -165,8 +165,8 @@ function itemPosition(state, itemId) {
   }
   return null;
 }
-function drawFrame(index, skipItemId=null) {
-  transitionToken++;
+function drawFrame(index, skipItemId=null, preserveTransition=false) {
+  if (!preserveTransition) transitionToken++;
   currentFrame = Math.max(0,Math.min(snapshots.length-1,index));
   slider.value = String(currentFrame);
   const state = snapshots[currentFrame];
@@ -226,7 +226,7 @@ function animateTransition(index, durationMs) {
   const to = itemPosition(after,event.item_id) || new THREE.Vector3(0,0.38,5);
   const item = event.item || {id:event.item_id,priority:1};
   const token = ++transitionToken;
-  drawFrame(index, event.item_id);
+  drawFrame(index, event.item_id, true);
   const moving = new THREE.Mesh(
     new THREE.BoxGeometry(1.08,0.58,0.92),
     new THREE.MeshStandardMaterial({color:priorityColor(item.priority),roughness:0.62})
