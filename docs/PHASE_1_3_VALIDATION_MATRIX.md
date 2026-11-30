@@ -23,9 +23,9 @@
 | UT-13 | `test_ut13_restoration_uses_reverse_urgency_order_and_priority_tie_break` | Restoration order and priority tie-break |
 | UT-14 | `test_ut14_reward_penalises_reshuffles_once_not_again_at_terminal` | Reward accounting and no double penalty |
 | UT-15 | `test_ut15_improved_greedy_prefers_lifo_compatible_top` | Improved Greedy ordering compatibility |
-| UT-16 | `test_ut16_actual_retrieval_time_does_not_change_scenario_a_observation` | Hidden actual-time information |
+| UT-16 | `test_ut16_actual_retrieval_time_does_not_change_partial_observation` | Hidden actual-time information |
 | UT-17 | `test_ut17_urgency_key_is_a_total_deterministic_order` | Total urgency ordering |
-| UT-18 | `test_ut18_improved_greedy_handles_empty_and_missing_estimate` | Numerical safety |
+| UT-18 | `test_ut18_improved_greedy_handles_five_extreme_states` | Numerical safety |
 | UT-19 | `test_ut19_default_compact_observation_is_exactly_35_values` | Observation shape and normalization |
 | UT-20 | `test_ut20_restoration_reverses_full_urgency_key_including_item_id` | Equal-time, equal-priority ID tie-break |
 | UT-21 | `test_ut21_dormant_bypasses_do_not_increment_feasible_dispatch_counter` | K_defer counts feasible dispatch attempts only |
@@ -84,6 +84,6 @@ The runtime dependency pins are based on the successful CI installation resolved
 | Gradio | `6.32.0` |
 | SciPy | `1.17.1` |
 
-Test-only pins are in `requirements-test.txt`: pytest 9.2.0, pytest-cov 7.1.0, and Playwright 1.65.2. CI installs the CPU PyTorch wheel, installs both requirement files, runs `pip check`, prints the resolved runtime versions, and then runs compilation and pytest.
+Test-only pins are in `requirements-test.txt`: pytest 9.2.0, pytest-cov 7.1.0, and Playwright 1.65.2. CI installs the CPU PyTorch wheel, installs both requirement files, runs `pip check`, asserts the exact runtime versions, and then runs compilation and pytest.
 
-**Validation status:** The matrix and dependency pins are implemented. Final status depends on the current GitHub Actions run for the latest feature-branch commit. A successful CI run is required before marking all 38 cases and the pinned dependency set as passed.
+**Validation status:** GitHub Actions run [#169](https://github.com/samarthjoshi56/Warehouse/actions/runs/46459576841) passed 126 collected tests, including all 38 formal cases. It also passed `pip check` and confirmed NumPy 2.4.6, Gymnasium 1.4.0, PyTorch 2.15.0+cpu, Gradio 6.32.0, and SciPy 1.17.1. Run #170 adds an explicit exact-version assertion to CI.
