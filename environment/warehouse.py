@@ -144,8 +144,16 @@ class WarehouseEnv(gym.Env):
             before = len(self._retrieval_events)
             self._process_due_retrievals()
             if len(self._retrieval_events) == before:
-                # No retrieval is currently feasible. Stop rather than spin forever.
-                break
+                # A blocked early retrieval may become feasible after a later-due
+                # item above it is retrieved. Advance through the remaining schedule
+                # before declaring a true deadlock.
+                future_due = [
+                    event.due_time for event in self._retrieval_events
+                    if self.sim_time < event.due_time <= self.config.max_episode_steps
+                ]
+                if not future_due:
+                    break
+                self.sim_time = min(future_due)
         self._check_terminal()
 
     def _mask_for(self, item):
