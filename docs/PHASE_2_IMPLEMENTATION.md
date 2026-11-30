@@ -18,6 +18,7 @@
 | `environment/metrics.py` | Operational metrics independent of reward |
 | `visualization/recorder.py` | Ordered physical-transition events and immutable state snapshots for replay |
 | `visualization/renderer_2d.py` | Dependency-free SVG rendering of a recorded warehouse snapshot |
+| `visualization/renderer_3d.py` | Three.js interactive 3D episode playback from recorded snapshots |
 | `baselines/strategies.py` | Five baseline placement policies |
 
 ## Important simulator behaviour
@@ -43,7 +44,18 @@
 
 The current repository contains 12 test modules and 46 directly declared `test_*` functions. Pytest may collect more cases when parametrized tests expand. This is not equivalent to the 38 test cases listed in the Phase 1 review documents. The remaining unit, integration, and edge-case specifications must be implemented before claiming full Phase 2 verification.
 
-## Visual recording status\n\n- The recorder starts with an initial full-state snapshot at reset.\n- Placement, failed arrival, blocker relocation, target retrieval, and restoration transitions are recorded after each physical state change.\n- Each event stores a sequence number, simulator time, item metadata, source, destination, and a resulting state snapshot.\n- The recorder exports a JSON-serialisable document with schema version 1.\n- The recorder is connected to the simulator.\n- The 2D renderer converts any recorded snapshot into a standalone SVG. It displays stacks, temporary storage, item metadata, simulator time, and the incoming item.\n- The 3D renderer, playback controls, and browser integration remain pending.\n- Recorder and simulator integration tests passed in GitHub Actions at commit `46c62bab`. The 2D renderer tests were added after that run and still require CI verification.\n\n## Known limitations
+## Visual recording status
+
+- The recorder starts with an initial full-state snapshot at reset.
+- Placement, failed arrival, blocker relocation, target retrieval, and restoration transitions are recorded after each physical state change.
+- Each event stores a sequence number, simulator time, item metadata, source, destination, and a resulting state snapshot.
+- The recorder exports a JSON-serialisable document with schema version 1.
+- The 2D renderer converts a recorded snapshot into standalone SVG.
+- The Three.js renderer creates a 3D scene from recorded snapshots. It provides play/pause, step forward/back, frame seeking, playback speed, camera orbit, and zoom.
+- The Gradio demo now returns the 3D playback document with the episode metrics.
+- Three.js and OrbitControls load from jsDelivr. The 3D view therefore requires browser network access to that CDN.
+- CI verification of the 3D renderer and updated Gradio app is pending. The recorder and 2D renderer passed the previous CI run.
+## Known limitations
 
 1. Scenario C exposes a finite lookahead buffer, not the complete future scheduler state. It is an approximation, not a strict MDP guarantee.
 2. Scenarios A and B are partially observable. The current DQN is feed-forward and does not use recurrent state or frame stacking.
