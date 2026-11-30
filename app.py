@@ -116,7 +116,7 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
                 frame.contentWindow.postMessage({
                     type: 'warehouse-recording',
                     recording: JSON.parse(props.value)
-                }, '*');
+                }, window.location.origin);
             };
             const attachViewer = async () => {
                 const frame = element.querySelector('iframe');
