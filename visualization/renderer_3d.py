@@ -346,10 +346,16 @@ renderer.domElement.addEventListener('click', event => {
   pointer.x = ((event.clientX-bounds.left)/bounds.width)*2-1;
   pointer.y = -((event.clientY-bounds.top)/bounds.height)*2+1;
   raycaster.setFromCamera(pointer,camera);
-  const hit = raycaster.intersectObjects(dynamicGroup.children,true).find(x => x.object.userData.item);
+  const hit = raycaster.intersectObjects(dynamicGroup.children,true).find(x => {
+    let node=x.object;
+    while(node && !node.userData.item) node=node.parent;
+    return Boolean(node && node.userData.item);
+  });
   const panel = document.getElementById('selected');
   if (!hit) { panel.textContent='No item selected.'; return; }
-  const data = hit.object.userData;
+  let selectedNode=hit.object;
+  while(selectedNode && !selectedNode.userData.item) selectedNode=selectedNode.parent;
+  const data = selectedNode.userData;
   const item = data.item || {};
   panel.textContent = [
     'ID: '+(item.id ?? data.itemId),
@@ -385,7 +391,15 @@ function render2D(state) {
   });
   const temp=document.createElement('section');
   temp.style.cssText='border:1px solid #b45309;border-radius:6px;padding:8px;background:#fffbeb;';
-  temp.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0)+')';
+  const tempTitle=document.createElement('strong');
+  tempTitle.textContent='Temporary storage ('+(state.temp_storage || []).length+'/'+(state.temp_capacity || 0)+')';
+  temp.appendChild(tempTitle);
+  (state.temp_storage || []).forEach(item=>{
+    const row=document.createElement('div');
+    row.style.cssText='margin-top:5px;padding:5px;background:#fef3c7;border-radius:4px;font-size:12px;';
+    row.textContent=item.id+' · P'+item.priority;
+    temp.appendChild(row);
+  });
   grid.appendChild(temp);
   target.appendChild(grid);
 }
