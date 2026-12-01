@@ -57,7 +57,7 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
                 page.locator("#forward").click()
                 page.locator("#viewMode").select_option("2d")
                 assert page.locator("#view2d").is_visible()
-                assert "Stack 0" in page.locator("#view2d").inner_text()
+                assert "Temporary storage (1/0)" in page.locator("#view2d").inner_text()
                 assert "ITEM_A" in page.locator("#view2d").inner_text()
                 page.get_by_role("button", name="ITEM_A · P2").click()
                 assert "ID: ITEM_A" in page.locator("#selected").inner_text()
