@@ -1,6 +1,7 @@
 """Gradio control center for the Smart Warehouse RL simulator."""
 from __future__ import annotations
 
+import html
 import json
 import tempfile
 from pathlib import Path
@@ -98,6 +99,94 @@ def build_dashboard(
             **(metrics or {}),
         },
     }
+
+
+
+def render_dashboard_html(data: dict) -> str:
+    """Render a compact status dashboard with explicit component states."""
+    system = data.get("system", {})
+    decision = data.get("latest_decision", {})
+    episode = data.get("episode", {})
+
+    def esc(value) -> str:
+        return html.escape(str(value if value is not None else "—"))
+
+    def state_class(value) -> str:
+        text = str(value).lower()
+        if any(word in text for word in ("active", "implemented", "available", "completed", "streaming")):
+            return "good"
+        if any(word in text for word in ("missing", "idle", "not selected", "not running", "waiting")):
+            return "warn"
+        return "neutral"
+
+    component_keys = [
+        ("Warehouse simulator", "warehouse_simulator"),
+        ("3D viewer", "3d_viewer"),
+        ("Event recorder", "event_recorder"),
+        ("Selected policy", "selected_policy"),
+        ("Agent mode", "agent_mode"),
+        ("DQN network", "dqn_network"),
+        ("Replay buffer", "replay_buffer"),
+        ("Target network", "target_network"),
+        ("Training loop", "training_loop"),
+        ("DQN checkpoint", "dqn_checkpoint"),
+        ("DQN inference", "dqn_inference"),
+        ("DQN training", "dqn_training"),
+        ("Evaluation", "evaluation_pipeline"),
+    ]
+    rows = "".join(
+        '<div class="status-row"><span>' + esc(label) + '</span><b class="' +
+        state_class(system.get(key, "Unknown")) + '">' + esc(
+            system.get(key, "Unknown") if key != "dqn_checkpoint" else system.get(key, {}).get("status", "Unknown")
+        ) + '</b></div>'
+        for label, key in component_keys
+    )
+    metric_keys = [
+        ("Reshuffles", "reshuffles"),
+        ("Items retrieved", "retrieved"),
+        ("Failed retrievals", "failed"),
+        ("Unplaced items", "unplaced"),
+        ("Retrieval delay", "total_retrieval_delay"),
+        ("Episode return", "cumulative_return"),
+    ]
+    metric_cards = "".join(
+        '<div class="metric"><span>' + esc(label) + '</span><strong>' +
+        esc(episode.get(key, "—")) + '</strong></div>'
+        for label, key in metric_keys
+    )
+    return (
+        '<style>'
+        '.rl-dash{font:13px/1.45 system-ui,sans-serif;color:var(--body-text-color);'
+        'background:var(--background-fill-primary);padding:12px;border:1px solid var(--border-color-primary);'
+        'border-radius:12px;box-sizing:border-box;min-height:740px}'
+        '.rl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}'
+        '.rl-head strong{font-size:16px}.rl-chip{font-size:11px;padding:3px 8px;border-radius:20px;'
+        'background:var(--block-background-fill);border:1px solid var(--border-color-primary)}'
+        '.rl-section{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;'
+        'margin:14px 0 7px;color:var(--body-text-color-subdued)}'
+        '.status-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;'
+        'border-bottom:1px solid var(--border-color-primary)}.status-row span{min-width:0}'
+        '.status-row b{font-size:11px;text-align:right}.good{color:#16a34a}.warn{color:#d97706}.neutral{color:var(--body-text-color)}'
+        '.decision{padding:10px;border-radius:9px;background:var(--block-background-fill);'
+        'border:1px solid var(--border-color-primary);overflow-wrap:anywhere}'
+        '.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}'
+        '.metric{padding:9px;border-radius:8px;background:var(--block-background-fill);'
+        'border:1px solid var(--border-color-primary)}.metric span{display:block;font-size:11px;'
+        'color:var(--body-text-color-subdued)}.metric strong{font-size:17px}'
+        '</style>'
+        '<div class="rl-dash">'
+        '<div class="rl-head"><strong>System health</strong><span class="rl-chip">' +
+        esc(episode.get("status", "Idle")) + '</span></div>'
+        '<div class="rl-section">Component status</div>' + rows +
+        '<div class="rl-section">Latest agent decision</div>'
+        '<div class="decision"><b>' + esc(decision.get("selected_action", "No action yet")) +
+        '</b><br>Policy: ' + esc(system.get("selected_policy", "Not started")) +
+        '<br>Decision count: ' + esc(decision.get("decision_count", 0)) +
+        '<br>Simulation time: ' + esc(decision.get("simulation_time", 0)) +
+        '<br>Last reward: ' + esc(decision.get("last_reward", "—")) + '</div>'
+        '<div class="rl-section">Episode performance</div><div class="metrics">' +
+        metric_cards + '</div></div>'
+    )
 
 
 POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if checkpoint_status()["status"] == "Available" else [])
@@ -227,7 +316,7 @@ def run_demo_live(
             env.render(),
             live_metrics,
             json.dumps(env.recorder.to_dict(), separators=(",", ":")),
-            live_metrics["system_dashboard"],
+            render_dashboard_html(live_metrics["system_dashboard"]),
         )
 
     final_metrics = env.get_metrics()
@@ -249,7 +338,7 @@ def run_demo_live(
         env.render(),
         final_metrics,
         json.dumps(env.recorder.to_dict(), separators=(",", ":")),
-        final_metrics["system_dashboard"],
+        render_dashboard_html(final_metrics["system_dashboard"]),
     )
 
 
@@ -260,7 +349,7 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
         pass
     if latest is None:
         raise RuntimeError("The warehouse episode produced no state")
-    state, metrics, recording_json, _dashboard = latest
+    state, metrics, recording_json, _dashboard_html = latest
     html = render_recording_html(json.loads(recording_json))
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
@@ -312,10 +401,9 @@ with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
             )
         with gr.Column(scale=1, min_width=320):
             gr.Markdown("## System and agent dashboard")
-            dashboard = gr.JSON(
+            dashboard = gr.HTML(
+                value=render_dashboard_html(build_dashboard()),
                 label="Live system status",
-                value=build_dashboard(),
-                height=760,
             )
 
     with gr.Row():
