@@ -54,7 +54,7 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
                 assert canvas.count() == 1
                 assert page.locator("#capacity").inner_text()
                 assert page.locator("#queue").count() == 1
-                page.locator("#frame").fill("1")
+                page.locator("#forward").click()
                 page.locator("#viewMode").select_option("2d")
                 assert page.locator("#view2d").is_visible()
                 assert "Stack 0" in page.locator("#view2d").inner_text()
