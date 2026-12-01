@@ -28,8 +28,12 @@ def render_recording_html(recording: Mapping[str, Any], *, start_at_latest: bool
     return html.replace("drawFrame(0); animate();", "drawFrame(" + initial_frame + "); animate();")
 
 
-def render_viewer_shell() -> str:
-    """Return a stable viewer document that accepts recording updates by message."""
+def render_viewer_shell(_value: Any = None) -> str:
+    """Return a stable viewer document that accepts recording updates by message.
+
+    Gradio HTML server functions pass the component value as their first argument.
+    The shell does not need that value because the browser sends recordings later.
+    """
     initial = {
         "snapshots": [{
             "sim_time": 0, "stacks": [], "temp_storage": [],
