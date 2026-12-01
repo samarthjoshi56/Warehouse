@@ -79,6 +79,7 @@ _HTML = r"""<!doctype html>
     <button id="play">Play</button>
     <button id="back">Step −</button>
     <button id="forward">Step +</button>
+    <button id="resetCamera" title="Reset camera view">Reset camera</button>
     <input id="frame" type="range" min="0" max="0" value="0">
     <select id="speed" aria-label="Playback speed"><option value="1000">0.5×</option><option value="500" selected>1×</option><option value="200">2.5×</option><option value="100">5×</option></select>
     <span id="counter">Frame 0 / 0</span>
@@ -372,6 +373,17 @@ function start() {
     animateTransition(nextFrame,Number(speed.value)*0.72);
   },Number(speed.value));
 }
+function fitCameraToLayout(stackCount) {
+  const columns = Math.max(1,Math.ceil(Math.sqrt(stackCount)));
+  const rows = Math.ceil(stackCount/columns);
+  const tempX = (columns/2+1.1)*2.2;
+  const centerX = tempX/2;
+  const span = Math.max(columns*2.2+3,rows*2.2,10);
+  const distance = span*1.35;
+  controls.target.set(centerX,1.25,0);
+  camera.position.set(centerX+distance*0.58,1.25+distance*0.55,distance*0.85);
+  controls.update();
+}
 function buildRackLayout(state) {
   clearGroup(staticGroup);
   const stacks = state.stacks || [];
@@ -386,6 +398,7 @@ function buildRackLayout(state) {
   });
   const tempRackX=(columns/2+1.1)*2.2;
   addRack(tempRackX,0,'Temp',0);
+  fitCameraToLayout(stacks.length);
 }
 buildRackLayout(snapshots[0]);
 slider.max=String(snapshots.length-1);
@@ -393,6 +406,7 @@ slider.addEventListener('input',()=>{stop();drawFrame(Number(slider.value));});
 playButton.addEventListener('click',()=>playing?stop():start());
 document.getElementById('back').addEventListener('click',()=>{stop();drawFrame(currentFrame-1);});
 document.getElementById('forward').addEventListener('click',()=>{stop();drawFrame(currentFrame+1);});
+document.getElementById('resetCamera').addEventListener('click',()=>fitCameraToLayout(snapshots[0].stacks?.length || 0));
 speed.addEventListener('change',()=>{if(playing){stop();start();}});
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
