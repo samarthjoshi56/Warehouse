@@ -172,6 +172,8 @@ def test_real_gradio_app_streams_live_viewer_updates():
                 """, timeout=60000)
 
                 expect(viewer.locator("#scene canvas")).to_have_count(1)
+                expect(viewer.locator("#scene")).to_have_attribute("data-rack-count", "11")
+                expect(viewer.locator("#scene")).to_have_attribute("data-rack-structure", "shelved-frame")
                 viewer.locator("#viewMode").select_option("2d")
                 expect(viewer.locator("#view2d")).to_be_visible()
                 expect(viewer.locator("#view2d")).to_contain_text("Stack 0")
