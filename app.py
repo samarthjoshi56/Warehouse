@@ -212,6 +212,7 @@ def run_demo_live(
             env.render(),
             live_metrics,
             json.dumps(env.recorder.to_dict(), separators=(",", ":")),
+            live_metrics["system_dashboard"],
         )
 
     final_metrics = env.get_metrics()
@@ -233,6 +234,7 @@ def run_demo_live(
         env.render(),
         final_metrics,
         json.dumps(env.recorder.to_dict(), separators=(",", ":")),
+        final_metrics["system_dashboard"],
     )
 
 
@@ -243,7 +245,7 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
         pass
     if latest is None:
         raise RuntimeError("The warehouse episode produced no state")
-    state, metrics, recording_json = latest
+    state, metrics, recording_json, _dashboard = latest
     html = render_recording_html(json.loads(recording_json))
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
@@ -308,7 +310,7 @@ with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
     run.click(
         run_demo_live,
         inputs=[policy, scenario, num_items, seed, num_stacks, stack_height, temp_capacity],
-        outputs=[warehouse, metrics, playback],
+        outputs=[warehouse, metrics, playback, dashboard],
     )
     gr.Markdown(
         "**Status note:** DQN inference is available only when a trained checkpoint exists. "
