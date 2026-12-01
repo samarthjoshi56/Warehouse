@@ -61,6 +61,7 @@ def test_live_demo_supports_custom_warehouse_dimensions():
     assert len(final["stacks"]) == 6
     assert metrics["retrieved"] == 10
     assert metrics["failed"] == 0
-    assert dashboard["system"]["warehouse_simulator"] == "Completed"
-    assert dashboard["system"]["agent_mode"] == "Heuristic policy"
-    assert dashboard["latest_decision"]["decision_count"] > 0
+    assert "System health" in dashboard
+    assert "DQN checkpoint" in dashboard
+    assert "Improved Greedy" in dashboard
+    assert "Completed" in dashboard
