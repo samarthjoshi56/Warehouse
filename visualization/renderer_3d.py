@@ -425,7 +425,7 @@ function render2D(state) {
     row.type='button';
     row.style.cssText='display:block;width:100%;margin-top:5px;padding:5px;background:#fef3c7;border:1px solid #fde68a;border-radius:4px;font-size:12px;text-align:left;';
     row.textContent=item.id+' · P'+item.priority;
-    row.addEventListener('click',()=>showItemDetails(item,'Temporary storage',level));
+    row.addEventListener('click',()=>showItemDetails(item,'Temporary storage',0));
     temp.appendChild(row);
   });
   grid.appendChild(temp);
