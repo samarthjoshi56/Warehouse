@@ -172,11 +172,42 @@ function clearGroup(group) {
   }
 }
 function addRack(x,z,index,groupId) {
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(1.25,0.12,1.15), new THREE.MeshStandardMaterial({color:0x64748b, metalness:0.25, roughness:0.7}));
-  rack.position.set(x,0.06,z); rack.castShadow=true; rack.receiveShadow=true;
-  staticGroup.add(rack);
-  const label = textSprite('Stack '+index);
-  label.position.set(x,0.36,z+0.78);
+  const frameMaterial = new THREE.MeshStandardMaterial({color:0x475569, metalness:0.35, roughness:0.62});
+  const shelfMaterial = new THREE.MeshStandardMaterial({color:0x94a3b8, metalness:0.18, roughness:0.72});
+  const postGeometry = new THREE.BoxGeometry(0.09,3.55,0.09);
+  const postY = 1.76;
+  for (const dx of [-0.66,0.66]) {
+    for (const dz of [-0.60,0.60]) {
+      const post = new THREE.Mesh(postGeometry,frameMaterial);
+      post.position.set(x+dx,postY,z+dz);
+      post.castShadow=true;
+      staticGroup.add(post);
+    }
+  }
+  for (let level=0; level<5; level++) {
+    const y=0.12+level*0.66;
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.34,0.08,1.22),shelfMaterial);
+    shelf.position.set(x,y,z);
+    shelf.castShadow=true;
+    shelf.receiveShadow=true;
+    staticGroup.add(shelf);
+    for (const dz of [-0.62,0.62]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.36,0.09,0.08),frameMaterial);
+      beam.position.set(x,y+0.08,z+dz);
+      staticGroup.add(beam);
+    }
+  }
+  const braceGeometry = new THREE.BoxGeometry(0.055,2.8,0.055);
+  const braceA = new THREE.Mesh(braceGeometry,frameMaterial);
+  braceA.position.set(x-0.66,1.72,z);
+  braceA.rotation.z=0.35;
+  staticGroup.add(braceA);
+  const braceB = new THREE.Mesh(braceGeometry,frameMaterial);
+  braceB.position.set(x+0.66,1.72,z);
+  braceB.rotation.z=-0.35;
+  staticGroup.add(braceB);
+  const label = textSprite(String(index)==='Temp'?'Temporary':'Stack '+index);
+  label.position.set(x,3.95,z+0.78);
   staticGroup.add(label);
 }
 function priorityColor(priority) {
