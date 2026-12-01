@@ -1,5 +1,6 @@
 """Gradio demo for the Smart Warehouse Storage Optimisation Agent."""
 from __future__ import annotations
+import spaces
 import json
 from pathlib import Path
 import tempfile
@@ -17,6 +18,7 @@ BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrie
 POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if CHECKPOINT.exists() else [])
 
 
+@spaces.GPU(duration=60)
 def run_demo_live(
     policy_name: str,
     scenario: str,
@@ -85,6 +87,7 @@ def run_demo_live(
     metrics["episode_return"] = round(total_reward, 4)
     metrics["agent_decisions"] = steps
     yield env.render(), metrics, json.dumps(env.recorder.to_dict(), separators=(",", ":"))
+
 
 def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     """Synchronous compatibility entry point for tests and non-streaming callers."""
