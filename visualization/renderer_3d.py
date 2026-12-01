@@ -375,6 +375,8 @@ function start() {
 function buildRackLayout(state) {
   clearGroup(staticGroup);
   const stacks = state.stacks || [];
+  root.dataset.rackCount = String(stacks.length + 1);
+  root.dataset.rackStructure = 'shelved-frame';
   const columns = Math.max(1,Math.ceil(Math.sqrt(stacks.length)));
   const rows = Math.ceil(stacks.length/columns);
   stacks.forEach((stack,i) => {
