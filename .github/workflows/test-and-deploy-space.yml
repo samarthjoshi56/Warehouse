@@ -2,7 +2,7 @@ name: Test and deploy Hugging Face Space
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/3d-warehouse-simulation]
   pull_request:
     branches: [main]
   workflow_dispatch:
