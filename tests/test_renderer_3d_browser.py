@@ -66,6 +66,13 @@ def test_three_js_replay_renders_and_playback_controls_work(tmp_path: Path):
                 assert page.locator("#scene").is_visible()
                 bounds = canvas.bounding_box()
                 assert bounds and bounds["width"] > 0 and bounds["height"] > 0
+                item_point = page.evaluate(
+                    "() => window.warehouseViewer.itemScreenPosition('ITEM_A')"
+                )
+                assert item_point is not None
+                page.mouse.click(bounds["x"] + item_point["x"], bounds["y"] + item_point["y"])
+                assert "ID: ITEM_A" in page.locator("#selected").inner_text()
+                assert "Location: Temporary storage" in page.locator("#selected").inner_text()
                 page.locator("#play").click()
                 page.wait_for_function(
                     "() => document.querySelector('#counter').textContent.includes('Frame 1 / 1')",
