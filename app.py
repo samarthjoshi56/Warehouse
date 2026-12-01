@@ -60,7 +60,6 @@ def build_dashboard(
     return {
         "system": {
             "warehouse_simulator": "Active" if run_state == "Running" else run_state,
-            "event_recorder": "Active" if run_state == "Running" else "Ready",
             "3d_viewer": (
                 "Streaming simulator snapshots" if run_state == "Running" else
                 "Last episode recorded" if run_state == "Completed" else
@@ -78,7 +77,8 @@ def build_dashboard(
             "training_loop": "Implemented; idle",
             "dqn_checkpoint": checkpoint,
             "dqn_inference": (
-                "Active" if is_dqn and run_state in {"Running", "Completed"} else
+                "Active during episode" if is_dqn and run_state == "Running" else
+                "Used for completed episode" if is_dqn and run_state == "Completed" else
                 "Selected but not running" if is_dqn else "Not selected"
             ),
             "dqn_training": "Idle; training is a separate operation",
