@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from app import POLICY_NAMES, run_demo
+from app import POLICY_NAMES, run_demo, run_demo_live
 
 
 def test_gradio_demo_runs_baseline_episode():
@@ -39,3 +39,25 @@ def test_gradio_demo_handles_100_item_episode_and_exports_replay():
     finally:
         if playback_path:
             Path(playback_path).unlink(missing_ok=True)
+
+
+
+def test_live_demo_supports_custom_warehouse_dimensions():
+    latest = None
+    for latest in run_demo_live(
+        "Improved Greedy", "C", 10, 123,
+        num_stacks=6, stack_height=4, temp_capacity=8,
+    ):
+        pass
+    assert latest is not None
+    state, metrics, recording_json = latest
+    import json
+    recording = json.loads(recording_json)
+    initial = recording["snapshots"][0]
+    final = recording["snapshots"][-1]
+    assert len(initial["stacks"]) == 6
+    assert initial["stack_capacity"] == 4
+    assert initial["temp_capacity"] == 8
+    assert len(final["stacks"]) == 6
+    assert metrics["retrieved"] == 10
+    assert metrics["failed"] == 0
