@@ -60,15 +60,29 @@ def build_dashboard(
         "system": {
             "warehouse_simulator": "Active" if run_state == "Running" else run_state,
             "event_recorder": "Active" if run_state == "Running" else "Ready",
-            "3d_viewer": "Live recording stream",
+            "3d_viewer": (
+                "Streaming simulator snapshots" if run_state == "Running" else
+                "Last episode recorded" if run_state == "Completed" else
+                "Ready; waiting for episode"
+            ),
             "selected_policy": policy_name,
             "agent_mode": (
-                "DQN greedy inference" if is_dqn else
-                "Heuristic policy" if policy_name in BASELINE_NAMES else "Not started"
+                "DQN greedy inference active" if is_dqn else
+                "Heuristic policy active" if policy_name in BASELINE_NAMES and run_state == "Running" else
+                "Heuristic policy selected" if policy_name in BASELINE_NAMES else "Not started"
             ),
+            "dqn_network": "Implemented",
+            "replay_buffer": "Implemented",
+            "target_network": "Implemented",
+            "training_loop": "Implemented; idle",
             "dqn_checkpoint": checkpoint,
-            "dqn_training": "Not running in the application",
-            "training_pipeline": "Available via training.train_dqn",
+            "dqn_inference": (
+                "Active" if is_dqn and run_state in {"Running", "Completed"} else
+                "Selected but not running" if is_dqn else "Not selected"
+            ),
+            "dqn_training": "Idle; training is a separate operation",
+            "evaluation_pipeline": "Implemented; offline evaluation",
+            "event_recorder": "Active" if run_state == "Running" else "Completed" if run_state == "Completed" else "Ready",
             "scenario": scenario,
             "seed": seed,
         },
@@ -181,6 +195,7 @@ def run_demo_live(
             last_reward = float(reward)
             done = terminated or truncated
         else:
+            incoming_item_id = env.current_item.id if env.current_item is not None else "unknown"
             action = (
                 policy.select_action(obs, explore=False)
                 if policy_name == "Trained DQN"
@@ -189,7 +204,7 @@ def run_demo_live(
             obs, reward, terminated, truncated, _ = env.step(action)
             total_reward += reward
             decisions += 1
-            last_action = f"Place incoming item in stack {int(action)}"
+            last_action = f"Place {incoming_item_id} in stack {int(action)}"
             last_reward = float(reward)
             done = terminated or truncated
 
