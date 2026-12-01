@@ -17,6 +17,39 @@ CHECKPOINT = Path("artifacts/dqn_warehouse.pt")
 BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrieval First", "Improved Greedy"]
 POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if CHECKPOINT.exists() else [])
 
+# Embed the complete viewer document in the Gradio page. This avoids a
+# server-function round trip whose result could leave iframe.srcdoc undefined.
+VIEWER_SHELL_JS = json.dumps(render_viewer_shell())
+VIEWER_JS_ON_LOAD = """
+    const viewerShell = __VIEWER_SHELL__;
+    let activeFrame = null;
+    const postRecording = frame => {
+        if (!frame?.contentWindow || typeof props.value !== 'string') return;
+        try {
+            const recording = JSON.parse(props.value);
+            frame.contentWindow.postMessage({
+                type: 'warehouse-recording',
+                recording
+            }, '*');
+        } catch (error) {
+            console.error('Warehouse viewer: invalid recording payload', error);
+        }
+    };
+    const attachViewer = () => {
+        const frame = element.querySelector('iframe');
+        if (!frame) return;
+        if (frame !== activeFrame) {
+            activeFrame = frame;
+            frame.addEventListener('load', () => postRecording(frame));
+            frame.srcdoc = viewerShell;
+        } else {
+            postRecording(frame);
+        }
+    };
+    attachViewer();
+    watch('value', attachViewer);
+""".replace("__VIEWER_SHELL__", VIEWER_SHELL_JS)
+
 
 @spaces.GPU(duration=60)
 def run_demo_live(
@@ -129,32 +162,7 @@ with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
                                         "incoming_item": None, "retrieval_queue": []}], "events": []}),
         label="Live 3D warehouse",
         html_template='<iframe title="Live 3D warehouse viewer" style="width:100%;height:760px;border:0;border-radius:10px;background:#f3f6fa"></iframe>',
-        js_on_load="""
-            let activeFrame = null;
-            let viewerShell = null;
-            const postRecording = frame => {
-                if (!frame?.contentWindow || !props.value) return;
-                frame.contentWindow.postMessage({
-                    type: 'warehouse-recording',
-                    recording: JSON.parse(props.value)
-                }, window.location.origin);
-            };
-            const attachViewer = async () => {
-                const frame = element.querySelector('iframe');
-                if (!frame) return;
-                if (!viewerShell) viewerShell = await server.render_viewer_shell();
-                if (frame !== activeFrame) {
-                    activeFrame = frame;
-                    frame.addEventListener('load', () => postRecording(frame));
-                    frame.srcdoc = viewerShell;
-                } else {
-                    postRecording(frame);
-                }
-            };
-            attachViewer();
-            watch('value', attachViewer);
-        """,
-        server_functions=[render_viewer_shell],
+        js_on_load=VIEWER_JS_ON_LOAD,
     )
     run.click(
         run_demo_live,
