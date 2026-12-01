@@ -445,13 +445,21 @@ window.addEventListener('message', event => {
   const next = message.recording;
   if (!Array.isArray(next.snapshots) || !next.snapshots.length) return;
   if (!Array.isArray(next.events) || next.snapshots.length !== next.events.length + 1) return;
+  const previousLength = snapshots.length;
+  const previousStackCount = snapshots[0]?.stacks?.length ?? 0;
+  const nextStackCount = next.snapshots[0]?.stacks?.length ?? 0;
+  const isSingleLiveStep = next.snapshots.length === previousLength + 1;
   recording = next;
   snapshots = next.snapshots;
   events = next.events;
   slider.max = String(snapshots.length - 1);
-  buildRackLayout(snapshots[0]);
+  if (nextStackCount !== previousStackCount) buildRackLayout(snapshots[0]);
   stop();
-  drawFrame(snapshots.length - 1);
+  if (isSingleLiveStep && currentFrame === previousLength - 1) {
+    animateTransition(snapshots.length - 1, 180);
+  } else {
+    drawFrame(snapshots.length - 1);
+  }
 });
 window.addEventListener('resize',resize);
 resize(); drawFrame(0); animate();
