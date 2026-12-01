@@ -2,7 +2,7 @@
 title: Smart Warehouse Storage Optimisation Agent
 sdk: gradio
 app_file: app.py
-python_version: "3.11"
+python_version: "3.10"
 ---
 
 # Smart Warehouse Storage Optimisation Agent
