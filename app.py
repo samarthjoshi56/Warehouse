@@ -1,24 +1,250 @@
-"""Gradio demo for the Smart Warehouse Storage Optimisation Agent."""
+"""Gradio control center for the Smart Warehouse RL simulator."""
 from __future__ import annotations
+
+import html
 import json
+import tempfile
 from pathlib import Path
-import numpy as np
+
 import gradio as gr
+import numpy as np
+import spaces
 
 from agents.dqn import DQNAgent, DQNConfig, flatten_observation
-from baselines.strategies import RandomPlacement, FirstFit, GreedyMinHeight, EarliestRetrievalFirst, ImprovedGreedy
+from baselines.strategies import (
+    EarliestRetrievalFirst,
+    FirstFit,
+    GreedyMinHeight,
+    ImprovedGreedy,
+    RandomPlacement,
+)
 from environment.config import WarehouseConfig
 from environment.warehouse import WarehouseEnv
+from visualization.renderer_3d import render_recording_html, render_viewer_shell
 
 CHECKPOINT = Path("artifacts/dqn_warehouse.pt")
-BASELINE_NAMES = ["Random", "First Fit", "Greedy (Min Height)", "Earliest Retrieval First", "Improved Greedy"]
-POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if CHECKPOINT.exists() else [])
+BASELINE_NAMES = [
+    "Random",
+    "First Fit",
+    "Greedy (Min Height)",
+    "Earliest Retrieval First",
+    "Improved Greedy",
+]
 
 
-def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
-    config = WarehouseConfig(num_items=int(num_items), scenario=scenario)
+def checkpoint_status() -> dict:
+    """Report checkpoint availability without implying that training is active."""
+    available = CHECKPOINT.is_file() and CHECKPOINT.stat().st_size > 0
+    return {
+        "status": "Available" if available else "Missing",
+        "path": str(CHECKPOINT),
+        "size_bytes": CHECKPOINT.stat().st_size if available else 0,
+    }
+
+
+def build_dashboard(
+    policy_name: str = "Not started",
+    run_state: str = "Idle",
+    scenario: str = "B",
+    seed: int | None = None,
+    sim_time: int = 0,
+    decisions: int = 0,
+    latest_action: str = "No action yet",
+    latest_reward: float | None = None,
+    episode_return: float = 0.0,
+    metrics: dict | None = None,
+) -> dict:
+    """Build the live status and operations dashboard shown beside the 3D viewer."""
+    checkpoint = checkpoint_status()
+    is_dqn = policy_name == "Trained DQN"
+    return {
+        "system": {
+            "warehouse_simulator": "Active" if run_state == "Running" else run_state,
+            "3d_viewer": (
+                "Streaming simulator snapshots" if run_state == "Running" else
+                "Last episode recorded" if run_state == "Completed" else
+                "Ready; waiting for episode"
+            ),
+            "selected_policy": policy_name,
+            "agent_mode": (
+                "DQN greedy inference active" if is_dqn else
+                "Heuristic policy active" if policy_name in BASELINE_NAMES and run_state == "Running" else
+                "Heuristic policy selected" if policy_name in BASELINE_NAMES else "Not started"
+            ),
+            "dqn_network": "Implemented",
+            "replay_buffer": "Implemented",
+            "target_network": "Implemented",
+            "training_loop": "Implemented; idle",
+            "dqn_checkpoint": checkpoint,
+            "dqn_inference": (
+                "Active during episode" if is_dqn and run_state == "Running" else
+                "Used for completed episode" if is_dqn and run_state == "Completed" else
+                "Selected but not running" if is_dqn else "Not selected"
+            ),
+            "dqn_training": "Idle; training is a separate operation",
+            "evaluation_pipeline": "Implemented; offline evaluation",
+            "event_recorder": "Active" if run_state == "Running" else "Completed" if run_state == "Completed" else "Ready",
+            "scenario": scenario,
+            "seed": seed,
+        },
+        "latest_decision": {
+            "decision_count": decisions,
+            "selected_action": latest_action,
+            "last_reward": latest_reward,
+            "simulation_time": sim_time,
+        },
+        "episode": {
+            "status": run_state,
+            "cumulative_return": round(float(episode_return), 4),
+            **(metrics or {}),
+        },
+    }
+
+
+
+def render_dashboard_html(data: dict) -> str:
+    """Render a compact status dashboard with explicit component states."""
+    system = data.get("system", {})
+    decision = data.get("latest_decision", {})
+    episode = data.get("episode", {})
+
+    def esc(value) -> str:
+        return html.escape(str(value if value is not None else "—"))
+
+    def state_class(value) -> str:
+        text = str(value).lower()
+        if any(word in text for word in ("active", "implemented", "available", "completed", "streaming")):
+            return "good"
+        if any(word in text for word in ("missing", "idle", "not selected", "not running", "waiting")):
+            return "warn"
+        return "neutral"
+
+    component_keys = [
+        ("Warehouse simulator", "warehouse_simulator"),
+        ("3D viewer", "3d_viewer"),
+        ("Event recorder", "event_recorder"),
+        ("Selected policy", "selected_policy"),
+        ("Agent mode", "agent_mode"),
+        ("DQN network", "dqn_network"),
+        ("Replay buffer", "replay_buffer"),
+        ("Target network", "target_network"),
+        ("Training loop", "training_loop"),
+        ("DQN checkpoint", "dqn_checkpoint"),
+        ("DQN inference", "dqn_inference"),
+        ("DQN training", "dqn_training"),
+        ("Evaluation", "evaluation_pipeline"),
+    ]
+    rows = "".join(
+        '<div class="status-row"><span>' + esc(label) + '</span><b class="' +
+        state_class(system.get(key, "Unknown")) + '">' + esc(
+            system.get(key, "Unknown") if key != "dqn_checkpoint" else system.get(key, {}).get("status", "Unknown")
+        ) + '</b></div>'
+        for label, key in component_keys
+    )
+    metric_keys = [
+        ("Reshuffles", "reshuffles"),
+        ("Items retrieved", "retrieved"),
+        ("Failed retrievals", "failed"),
+        ("Unplaced items", "unplaced"),
+        ("Retrieval delay", "total_retrieval_delay"),
+        ("Episode return", "cumulative_return"),
+    ]
+    metric_cards = "".join(
+        '<div class="metric"><span>' + esc(label) + '</span><strong>' +
+        esc(episode.get(key, "—")) + '</strong></div>'
+        for label, key in metric_keys
+    )
+    return (
+        '<style>'
+        '.rl-dash{font:13px/1.45 system-ui,sans-serif;color:var(--body-text-color);'
+        'background:var(--background-fill-primary);padding:12px;border:1px solid var(--border-color-primary);'
+        'border-radius:12px;box-sizing:border-box;min-height:740px}'
+        '.rl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}'
+        '.rl-head strong{font-size:16px}.rl-chip{font-size:11px;padding:3px 8px;border-radius:20px;'
+        'background:var(--block-background-fill);border:1px solid var(--border-color-primary)}'
+        '.rl-section{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;'
+        'margin:14px 0 7px;color:var(--body-text-color-subdued)}'
+        '.status-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;'
+        'border-bottom:1px solid var(--border-color-primary)}.status-row span{min-width:0}'
+        '.status-row b{font-size:11px;text-align:right}.good{color:#16a34a}.warn{color:#d97706}.neutral{color:var(--body-text-color)}'
+        '.decision{padding:10px;border-radius:9px;background:var(--block-background-fill);'
+        'border:1px solid var(--border-color-primary);overflow-wrap:anywhere}'
+        '.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px}'
+        '.metric{padding:9px;border-radius:8px;background:var(--block-background-fill);'
+        'border:1px solid var(--border-color-primary)}.metric span{display:block;font-size:11px;'
+        'color:var(--body-text-color-subdued)}.metric strong{font-size:17px}'
+        '</style>'
+        '<div class="rl-dash">'
+        '<div class="rl-head"><strong>System health</strong><span class="rl-chip">' +
+        esc(episode.get("status", "Idle")) + '</span></div>'
+        '<div class="rl-section">Component status</div>' + rows +
+        '<div class="rl-section">Latest agent decision</div>'
+        '<div class="decision"><b>' + esc(decision.get("selected_action", "No action yet")) +
+        '</b><br>Policy: ' + esc(system.get("selected_policy", "Not started")) +
+        '<br>Decision count: ' + esc(decision.get("decision_count", 0)) +
+        '<br>Simulation time: ' + esc(decision.get("simulation_time", 0)) +
+        '<br>Last reward: ' + esc(decision.get("last_reward", "—")) + '</div>'
+        '<div class="rl-section">Episode performance</div><div class="metrics">' +
+        metric_cards + '</div></div>'
+    )
+
+
+POLICY_NAMES = BASELINE_NAMES + (["Trained DQN"] if checkpoint_status()["status"] == "Available" else [])
+
+# Embed the viewer document in the Gradio page. The iframe receives immutable
+# simulator snapshots; it does not make warehouse decisions.
+VIEWER_SHELL_JS = json.dumps(render_viewer_shell())
+VIEWER_JS_ON_LOAD = """
+    const viewerShell = __VIEWER_SHELL__;
+    let activeFrame = null;
+    const postRecording = frame => {
+        if (!frame?.contentWindow || typeof props.value !== 'string') return;
+        try {
+            const recording = JSON.parse(props.value);
+            frame.contentWindow.postMessage({
+                type: 'warehouse-recording',
+                recording
+            }, '*');
+        } catch (error) {
+            console.error('Warehouse viewer: invalid recording payload', error);
+        }
+    };
+    const attachViewer = () => {
+        const frame = element.querySelector('iframe');
+        if (!frame) return;
+        if (frame !== activeFrame) {
+            activeFrame = frame;
+            frame.addEventListener('load', () => postRecording(frame));
+            frame.srcdoc = viewerShell;
+        } else {
+            postRecording(frame);
+        }
+    };
+    attachViewer();
+    watch('value', attachViewer);
+""".replace("__VIEWER_SHELL__", VIEWER_SHELL_JS)
+
+
+@spaces.GPU(duration=60)
+def run_demo_live(
+    policy_name: str,
+    scenario: str,
+    num_items: int,
+    seed: int,
+    num_stacks: int = 10,
+    stack_height: int = 5,
+    temp_capacity: int = 10,
+):
+    config = WarehouseConfig(
+        num_items=int(num_items),
+        scenario=scenario,
+        num_stacks=int(num_stacks),
+        stack_height=int(stack_height),
+        temp_capacity=int(temp_capacity),
+    )
     env = WarehouseEnv(config)
-    obs, _ = env.reset(seed=int(seed))
+    obs, reset_info = env.reset(seed=int(seed))
+
     if policy_name == "Random":
         policy = RandomPlacement(seed)
     elif policy_name == "First Fit":
@@ -30,50 +256,170 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     elif policy_name == "Improved Greedy":
         policy = ImprovedGreedy()
     elif policy_name == "Trained DQN":
-        if not CHECKPOINT.exists():
-            raise gr.Error("No trained checkpoint found. Add artifacts/dqn_warehouse.pt to the Space.")
+        if not CHECKPOINT.is_file():
+            raise gr.Error("No trained checkpoint found at artifacts/dqn_warehouse.pt.")
         policy = DQNAgent(flatten_observation(obs).size, env.action_space.n, DQNConfig())
-        policy.load(CHECKPOINT)
+        checkpoint_metadata = policy.load(CHECKPOINT)
+        checkpoint_version = int(checkpoint_metadata.get("observation_version", 1))
+        if checkpoint_version != config.observation_version:
+            raise gr.Error(
+                "Checkpoint observation version mismatch: "
+                f"expected {config.observation_version}, found {checkpoint_version}."
+            )
     else:
         raise gr.Error("Unknown policy selected")
 
     total_reward = 0.0
-    steps = 0
-    done = False
+    decisions = 0
+    last_action = "No action yet"
+    last_reward = None
+    done = bool(reset_info.get("terminated", False))
+
     while not done:
-        mask = obs["action_mask"]
-        if not np.asarray(mask).any():
-            break
-        if policy_name == "Trained DQN":
-            action = policy.select_action(obs, explore=False)
+        mask = np.asarray(obs["action_mask"], dtype=bool)
+        if not mask.any():
+            obs, reward, terminated, truncated, _ = env.step(0)
+            total_reward += reward
+            last_action = "No valid placement action; simulator fallback"
+            last_reward = float(reward)
+            done = terminated or truncated
         else:
-            action = policy.select_action(obs, mask)
-        obs, reward, terminated, truncated, _ = env.step(action)
-        total_reward += reward
-        steps += 1
-        done = terminated or truncated
+            incoming_item_id = env.current_item.id if env.current_item is not None else "unknown"
+            action = (
+                policy.select_action(obs, explore=False)
+                if policy_name == "Trained DQN"
+                else policy.select_action(obs, mask)
+            )
+            obs, reward, terminated, truncated, _ = env.step(action)
+            total_reward += reward
+            decisions += 1
+            last_action = f"Place {incoming_item_id} in stack {int(action)}"
+            last_reward = float(reward)
+            done = terminated or truncated
 
-    metrics = env.get_metrics()
-    metrics["episode_return"] = round(total_reward, 4)
-    metrics["agent_decisions"] = steps
-    return env.render(), metrics
+        live_metrics = env.get_metrics()
+        live_metrics["episode_return"] = round(total_reward, 4)
+        live_metrics["agent_decisions"] = decisions
+        live_metrics["system_dashboard"] = build_dashboard(
+            policy_name=policy_name,
+            run_state="Running",
+            scenario=scenario,
+            seed=int(seed),
+            sim_time=int(env.sim_time),
+            decisions=decisions,
+            latest_action=last_action,
+            latest_reward=last_reward,
+            episode_return=total_reward,
+            metrics=live_metrics,
+        )
+        yield (
+            env.render(),
+            live_metrics,
+            json.dumps(env.recorder.to_dict(), separators=(",", ":")),
+            render_dashboard_html(live_metrics["system_dashboard"]),
+        )
+
+    final_metrics = env.get_metrics()
+    final_metrics["episode_return"] = round(total_reward, 4)
+    final_metrics["agent_decisions"] = decisions
+    final_metrics["system_dashboard"] = build_dashboard(
+        policy_name=policy_name,
+        run_state="Completed",
+        scenario=scenario,
+        seed=int(seed),
+        sim_time=int(env.sim_time),
+        decisions=decisions,
+        latest_action=last_action,
+        latest_reward=last_reward,
+        episode_return=total_reward,
+        metrics=final_metrics,
+    )
+    yield (
+        env.render(),
+        final_metrics,
+        json.dumps(env.recorder.to_dict(), separators=(",", ":")),
+        render_dashboard_html(final_metrics["system_dashboard"]),
+    )
 
 
-with gr.Blocks(title="Smart Warehouse RL Agent") as demo:
-    gr.Markdown("# Smart Warehouse Storage Optimisation Agent")
-    gr.Markdown("Compare warehouse placement strategies. The primary metric is the number of reshuffling operations.")
+def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
+    """Synchronous compatibility entry point for tests and non-streaming callers."""
+    latest = None
+    for latest in run_demo_live(policy_name, scenario, num_items, seed):
+        pass
+    if latest is None:
+        raise RuntimeError("The warehouse episode produced no state")
+    state, metrics, recording_json, _dashboard_html = latest
+    html = render_recording_html(json.loads(recording_json))
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".html", prefix="warehouse_episode_", delete=False, encoding="utf-8"
+    ) as playback_file:
+        playback_file.write(html)
+        playback_path = playback_file.name
+    return state, metrics, playback_path
+
+
+with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
+    gr.Markdown("# Smart Warehouse RL Control Center")
+    gr.Markdown(
+        "Run warehouse policies, inspect their decisions, and monitor the simulator "
+        "beside the live 3D warehouse. The Python simulator is the source of truth."
+    )
     with gr.Row():
         policy = gr.Dropdown(POLICY_NAMES, value=POLICY_NAMES[0], label="Placement policy")
         scenario = gr.Dropdown(["A", "B", "C"], value="B", label="Information scenario")
     with gr.Row():
         num_items = gr.Slider(10, 100, value=40, step=5, label="Items per episode")
         seed = gr.Number(value=200, precision=0, label="Episode seed")
-    run = gr.Button("Run episode", variant="primary")
     with gr.Row():
-        warehouse = gr.Textbox(label="Final warehouse state", lines=18, max_lines=24)
-        metrics = gr.JSON(label="Episode metrics")
-    run.click(run_demo, inputs=[policy, scenario, num_items, seed], outputs=[warehouse, metrics])
-    gr.Markdown("**Note:** DQN is available only when a trained checkpoint is included. Scenario A/B are partially observable. Scenario C uses a finite schedule lookahead and is an approximation to full scheduler observability.")
+        num_stacks = gr.Slider(4, 16, value=10, step=1, label="Warehouse stacks")
+        stack_height = gr.Slider(3, 8, value=5, step=1, label="Stack capacity")
+        temp_capacity = gr.Slider(0, 20, value=10, step=1, label="Temporary storage capacity")
+    run = gr.Button("Run episode", variant="primary")
+
+    with gr.Row(equal_height=False):
+        with gr.Column(scale=3, min_width=520):
+            gr.Markdown("## Live 3D warehouse")
+            playback = gr.HTML(
+                value=json.dumps({
+                    "snapshots": [{
+                        "sim_time": 0,
+                        "stacks": [],
+                        "temp_storage": [],
+                        "incoming_item": None,
+                        "retrieval_queue": [],
+                    }],
+                    "events": [],
+                }),
+                label="Live 3D warehouse",
+                html_template=(
+                    '<iframe title="Live 3D warehouse viewer" '
+                    'style="width:100%;height:760px;border:0;border-radius:10px;'
+                    'background:#f3f6fa"></iframe>'
+                ),
+                js_on_load=VIEWER_JS_ON_LOAD,
+            )
+        with gr.Column(scale=1, min_width=320):
+            gr.Markdown("## System and agent dashboard")
+            dashboard = gr.HTML(
+                value=render_dashboard_html(build_dashboard()),
+                label="Live system status",
+            )
+
+    with gr.Row():
+        warehouse = gr.Textbox(label="Warehouse state", lines=12, max_lines=18)
+        metrics = gr.JSON(label="Episode performance metrics")
+
+    run.click(
+        run_demo_live,
+        inputs=[policy, scenario, num_items, seed, num_stacks, stack_height, temp_capacity],
+        outputs=[warehouse, metrics, playback, dashboard],
+    )
+    gr.Markdown(
+        "**Status note:** DQN inference is available only when a trained checkpoint exists. "
+        "The DQN training pipeline is separate from episode execution. Scenario A/B are "
+        "partially observable. Scenario C uses finite schedule lookahead."
+    )
 
 if __name__ == "__main__":
     demo.launch()

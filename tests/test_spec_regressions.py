@@ -12,11 +12,12 @@ from environment.exceptions import NoValidPlacementError
 from baselines import ImprovedGreedy
 
 
-def test_ut16_actual_retrieval_time_does_not_change_scenario_a_observation():
+@pytest.mark.parametrize("scenario", ["A", "B"])
+def test_ut16_actual_retrieval_time_does_not_change_partial_observation(scenario):
     cfg = WarehouseConfig(
         num_stacks=3, stack_height=2, temp_capacity=2, num_items=5,
         max_episode_steps=200, min_dwell_time=10, max_dwell_time=10,
-        scenario="A",
+        scenario=scenario,
     )
     env = WarehouseEnv(cfg)
     obs_before, _ = env.reset(seed=17)
@@ -38,16 +39,39 @@ def test_ut17_urgency_key_is_a_total_deterministic_order():
     ]
 
 
-def test_ut18_improved_greedy_handles_empty_and_missing_estimate():
+def test_ut18_improved_greedy_handles_five_extreme_states():
     agent = ImprovedGreedy()
-    obs = {
-        "grid": np.zeros((3, 5, 6), dtype=np.float32),
-        "incoming_item": np.asarray([-1.0, 0.4, 0.0, 1.0], dtype=np.float32),
-        "stack_summaries": np.zeros((3, 3), dtype=np.float32),
-    }
-    assert agent.select_action(obs, np.asarray([1, 1, 1], dtype=np.int8)) == 0
+
+    def observation(occupied_taus, heights, incoming_tau=0.2):
+        grid = np.zeros((3, 5, 6), dtype=np.float32)
+        for stack_index, tau in enumerate(occupied_taus):
+            if tau is not None:
+                grid[stack_index, 0] = [1.0, tau, 0.4, 0.0, 1.0, 0.0]
+        summaries = np.asarray(
+            [[height, 1.0 - height, 1.0] for height in heights],
+            dtype=np.float32,
+        )
+        return {
+            "grid": grid,
+            "incoming_item": np.asarray([incoming_tau, 0.4, 0.0, 1.0], dtype=np.float32),
+            "stack_summaries": summaries,
+        }
+
+    empty = observation([None, None, None], [0.0, 0.0, 0.0])
+    assert agent.select_action(empty, np.asarray([1, 1, 1], dtype=np.int8)) == 0
+
+    single = observation([0.5, None, None], [0.6, 0.0, 0.0])
+    assert agent.select_action(single, np.asarray([1, 1, 1], dtype=np.int8)) in {0, 1, 2}
+
+    equal = observation([0.5, 0.5, 0.5], [0.4, 0.4, 0.4])
+    assert agent.select_action(equal, np.asarray([1, 1, 1], dtype=np.int8)) == 0
+
     with pytest.raises(NoValidPlacementError):
-        agent.select_action(obs, np.asarray([0, 0, 0], dtype=np.int8))
+        agent.select_action(equal, np.asarray([0, 0, 0], dtype=np.int8))
+
+    missing = observation([0.5, None, 0.5], [0.4, 0.0, 0.4], incoming_tau=-1.0)
+    action = agent.select_action(missing, np.asarray([1, 1, 1], dtype=np.int8))
+    assert action in {0, 1, 2}
 
 
 def test_ut19_default_compact_observation_is_exactly_35_values():

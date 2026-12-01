@@ -31,7 +31,8 @@ from .temp_storage import TempStorage
 from .metrics import MetricsTracker
 from .retrieval import RetrievalEngine
 from .state import WarehouseState
-from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError
+from .exceptions import InvalidActionError, NoValidPlacementError, ItemConservationError, InsufficientTemporaryStorageError, DuplicateItemError
+from visualization.recorder import EpisodeRecorder
 
 
 class WarehouseEnv(gym.Env):
@@ -63,7 +64,11 @@ class WarehouseEnv(gym.Env):
         self.stacks = [Stack(k, self.stack_groups[k], self.config.stack_height) for k in range(self.config.num_stacks)]
         self.temp_storage = TempStorage(self.config.temp_capacity)
         self.metrics = MetricsTracker()
-        self.retrieval_engine = RetrievalEngine(self.stacks, self.temp_storage, self.metrics, self.config.safe_temp_threshold)
+        self.recorder = EpisodeRecorder()
+        self.retrieval_engine = RetrievalEngine(
+            self.stacks, self.temp_storage, self.metrics,
+            self.config.safe_temp_threshold, event_callback=self._record_event,
+        )
         self.state = WarehouseState(self)
         self.sim_time = 0
         self._arrival_index = 0
@@ -75,9 +80,51 @@ class WarehouseEnv(gym.Env):
         self._terminal_reward_paid = False
         self._async_reward = 0.0
         self._episode_wall_start = time.perf_counter()
+        self.recorder.start(self._recording_state())
         self._prepare_next_arrival(initial=True)
+        if not self.recorder.events:
+            self.recorder.refresh_initial_state(self._recording_state())
         self._assert_conservation()
-        return self._observation(), {"seed": self.seed}
+        return self._observation(), {"seed": self.seed, "terminated": self._terminated}
+
+    def _recording_state(self):
+        """Return a detached, complete state for deterministic visual replay."""
+        state = self.state.to_full_state()
+        state["incoming_item"] = (
+            None if self.current_item is None else self.current_item.public_dict()
+        )
+        state["items"] = {
+            item_id: item.public_dict() for item_id, item in self.items.items()
+        }
+        state["metrics"] = self.get_metrics()
+        state["stack_capacity"] = self.config.stack_height
+        state["temp_capacity"] = self.config.temp_capacity
+        state["retrieval_queue"] = [
+            {
+                "item_id": event.item_id,
+                "due_time": event.due_time,
+                "priority": event.priority,
+                "status": self.items[event.item_id].status,
+            }
+            for event in sorted(
+                self._retrieval_events,
+                key=lambda event: (event.due_time, event.priority, event.item_id),
+            )
+            if event.item_id in self.items
+        ]
+        return state
+
+    def _record_event(self, event_type, item, source, destination, sim_time=None):
+        """Record a completed simulator transition without changing its outcome."""
+        self.recorder.record(
+            event_type=event_type,
+            sim_time=self.sim_time if sim_time is None else sim_time,
+            item_id=item.id,
+            source=source,
+            destination=destination,
+            item=item.public_dict(),
+            state=self._recording_state(),
+        )
 
     def action_masks(self):
         item = self.current_item
@@ -99,6 +146,7 @@ class WarehouseEnv(gym.Env):
                 item.status, item.location = "failed", "failed"
                 self.metrics.data.failed += 1
                 self.metrics.data.unplaced += 1
+                self._record_event("item_failed", item, "incoming", "failed")
                 self._async_reward -= self.config.lambda_unplaced
                 continue
             self.current_item = item
@@ -111,8 +159,16 @@ class WarehouseEnv(gym.Env):
             before = len(self._retrieval_events)
             self._process_due_retrievals()
             if len(self._retrieval_events) == before:
-                # No retrieval is currently feasible. Stop rather than spin forever.
-                break
+                # A blocked early retrieval may become feasible after a later-due
+                # item above it is retrieved. Advance through the remaining schedule
+                # before declaring a true deadlock.
+                future_due = [
+                    event.due_time for event in self._retrieval_events
+                    if self.sim_time < event.due_time <= self.config.max_episode_steps
+                ]
+                if not future_due:
+                    break
+                self.sim_time = min(future_due)
         self._check_terminal()
 
     def _mask_for(self, item):
@@ -131,7 +187,7 @@ class WarehouseEnv(gym.Env):
             selected = None
             for event in candidates:
                 item = self.items[event.item_id]
-                if item.status in {"retrieved", "failed"}:
+                if item.status in {"retrieved", "failed", "unretrievable"}:
                     selected = event
                     break
                 if item.status == "pending":
@@ -158,7 +214,32 @@ class WarehouseEnv(gym.Env):
             self._deferred.pop(item.id, None)
             if item.status in {"retrieved", "failed"}:
                 continue
-            blockers, duration = self.retrieval_engine.retrieve(item, self.sim_time)
+            # Count only an actual dispatch attempt. Dormant events that fail
+            # the resource-feasibility check above do not consume K_defer.
+            self._feasible_failures[item.id] = self._feasible_failures.get(item.id, 0) + 1
+            try:
+                blockers, duration = self.retrieval_engine.retrieve(item, self.sim_time)
+            except InsufficientTemporaryStorageError:
+                attempts = self._feasible_failures[item.id]
+                if attempts >= self.config.max_feasible_dispatch_failures:
+                    # The target remains physically stored, but is terminally
+                    # classified as unretrievable. Conservation still counts its
+                    # occupied stack/temp slot exactly once.
+                    item.status = "unretrievable"
+                    self.metrics.data.failed += 1
+                    self._deferred.pop(item.id, None)
+                    self._feasible_failures.pop(item.id, None)
+                    self._record_event("item_failed", item, item.location, "unretrievable")
+                    self._assert_conservation()
+                    continue
+                self._retrieval_events.append(selected)
+                if item.id not in self._deferred:
+                    self.metrics.data.deferred_retrievals += 1
+                self._deferred[item.id] = selected
+                # A feasible dispatch failed. Retry the bounded attempt; dormant
+                # events never reach this branch and do not consume K_defer.
+                continue
+            self._feasible_failures.pop(item.id, None)
             completion_time = self.sim_time + duration
             delay = (
                 max(0, completion_time - item.expected_retrieval_time)
@@ -186,10 +267,16 @@ class WarehouseEnv(gym.Env):
             self.metrics.data.invalid_actions += 1
             raise InvalidActionError(f"Action {action} is invalid for item {item.id}; valid mask={mask.tolist()}")
 
+        if (
+            any(existing.id == item.id for stack in self.stacks for existing in stack.items)
+            or self.temp_storage.get(item.id) is not None
+        ):
+            raise DuplicateItemError(f"Item {item.id} is already present in the warehouse")
         reward = self._placement_reward(item, self.stacks[int(action)])
         self.stacks[int(action)].push(item)
         self.metrics.data.placements += 1
         self.current_item = None
+        self._record_event("item_placed", item, "incoming", int(action))
         self.sim_time += 1
         self.metrics.data.elapsed_steps = self.sim_time
         self._process_due_retrievals()
