@@ -494,6 +494,21 @@ window.addEventListener('message', event => {
     drawFrame(snapshots.length - 1);
   }
 });
+window.warehouseViewer = {
+  getCurrentFrame: () => currentFrame,
+  itemScreenPosition: itemId => {
+    const mesh = dynamicGroup.children.find(node =>
+      node.userData?.item && String(node.userData.item.id) === String(itemId)
+    );
+    if (!mesh) return null;
+    camera.updateMatrixWorld();
+    const point = mesh.position.clone().project(camera);
+    return {
+      x: (point.x + 1) * root.clientWidth / 2,
+      y: (1 - point.y) * root.clientHeight / 2
+    };
+  }
+};
 window.addEventListener('resize',resize);
 resize(); drawFrame(0); animate();
 </script>
