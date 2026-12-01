@@ -389,7 +389,7 @@ function showItemDetails(item, location, level) {
     'Expected retrieval: '+(item.expected_retrieval_time ?? 'hidden'),
     'Status: '+(item.status ?? 'stored'),
     'Compatible groups: '+(item.compatible_groups ?? 'not recorded')
-  ].join('\\n');
+  ].join('\n');
 }
 function render2D(state) {
   const target=document.getElementById('view2d');
