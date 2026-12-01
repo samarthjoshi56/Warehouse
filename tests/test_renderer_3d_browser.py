@@ -186,6 +186,35 @@ def test_real_gradio_app_streams_live_viewer_updates():
                 expect(viewer.locator("#view2d")).to_contain_text("Stack 0")
                 viewer.locator("#viewMode").select_option("3d")
                 expect(viewer.locator("#scene canvas")).to_have_count(1)
+
+                # Run a second episode with a different physical warehouse layout.
+                ranges = page.locator('input[type="range"]')
+                expect(ranges).to_have_count(4)
+                ranges.nth(0).press("Home")  # 10 items
+                ranges.nth(1).press("Home")  # 4 stacks
+                ranges.nth(1).press("ArrowRight")
+                ranges.nth(1).press("ArrowRight")  # 6 stacks
+                ranges.nth(2).press("Home")
+                ranges.nth(2).press("ArrowRight")  # stack height 4
+                ranges.nth(3).press("Home")
+                for _ in range(8):
+                    ranges.nth(3).press("ArrowRight")  # temporary capacity 8
+                page.get_by_role("button", name="Run episode").click()
+                page.wait_for_function("""
+                    () => {
+                      const frame = document.querySelector(
+                        'iframe[title="Live 3D warehouse viewer"]'
+                      );
+                      const counter = frame?.contentDocument?.querySelector("#counter");
+                      if (!counter) return false;
+                      const match = counter.textContent.match(/Frame (\\d+) \\/ (\\d+)/);
+                      return Boolean(match && Number(match[2]) > 0 &&
+                        Number(match[1]) === Number(match[2]));
+                    }
+                """, timeout=60000)
+                expect(viewer.locator("#scene")).to_have_attribute("data-rack-count", "7")
+                expect(viewer.locator("#capacity")).to_contain_text("Stack 0: 0/4")
+                expect(viewer.locator("#capacity")).to_contain_text("Temporary: 0/8")
                 assert not errors, "Gradio browser errors: " + "; ".join(errors)
             finally:
                 browser.close()
