@@ -188,8 +188,11 @@ def test_real_gradio_app_streams_live_viewer_updates():
                 expect(viewer.locator("#scene canvas")).to_have_count(1)
 
                 # Run a second episode with a different physical warehouse layout.
+                expect(page.get_by_text("Algorithm Arena")).to_be_visible()
+                expect(page.get_by_role("button", name="Compare policies")).to_be_visible()
                 ranges = page.locator('input[type="range"]')
-                expect(ranges).to_have_count(4)
+                expect(ranges).to_have_count(8)
+                # The first four sliders belong to the original live episode controls.
                 ranges.nth(0).press("Home")  # 10 items
                 ranges.nth(1).press("Home")  # 4 stacks
                 ranges.nth(1).press("ArrowRight")
