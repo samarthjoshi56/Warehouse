@@ -260,6 +260,9 @@ def run_benchmark(args: argparse.Namespace) -> Path:
     if args.seeds < 1 or args.items < 1 or args.rollout_depth < 1:
         raise ValueError("seeds, items, and rollout depth must be positive")
     scenarios = list(dict.fromkeys(args.scenarios.upper()))
+    stack_groups = tuple(int(value.strip()) for value in args.stack_groups.split(",") if value.strip()) if args.stack_groups else ()
+    if stack_groups and len(stack_groups) != args.stacks:
+        raise ValueError("--stack-groups must contain one group ID per stack")
     if not scenarios or any(scenario not in {"A", "B", "C"} for scenario in scenarios):
         raise ValueError("scenarios must contain one or more of A, B, or C")
 
@@ -301,6 +304,8 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         "stack_height": args.stack_height,
         "temp_capacity": args.temp_capacity,
         "observation_version": args.observation_version,
+        "num_groups": args.num_groups,
+        "stack_groups": list(stack_groups),
         "policies": policies,
         "include_counterfactual": args.include_counterfactual,
         "rollout_depth": args.rollout_depth,
@@ -326,6 +331,8 @@ def run_benchmark(args: argparse.Namespace) -> Path:
                 temp_capacity=args.temp_capacity,
                 scenario=scenario,
                 observation_version=args.observation_version,
+                num_groups=args.num_groups,
+                stack_groups=stack_groups,
             )
             for seed in seeds:
                 for policy_name in policies:
@@ -392,6 +399,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stack-height", type=int, default=5)
     parser.add_argument("--temp-capacity", type=int, default=10)
     parser.add_argument("--observation-version", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--num-groups", type=int, default=1)
+    parser.add_argument("--stack-groups", default=None, help="Optional comma-separated group ID per stack")
     parser.add_argument("--include-counterfactual", action="store_true")
     parser.add_argument("--score-model", default=None, help="Counterfactual score-regression checkpoint for the hybrid top-k policy")
     parser.add_argument("--dqn-checkpoint", default=None, help="Optional trained DQN checkpoint to include in the benchmark")
