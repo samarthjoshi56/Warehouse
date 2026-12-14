@@ -192,3 +192,32 @@ def test_summary_computes_paired_differences_against_improved_greedy():
     assert reshuffle_delta["mean_difference"] == 2.0
     assert reshuffle_delta["ci95_difference_low"] == 2.0
     assert reshuffle_delta["ci95_difference_high"] == 2.0
+
+
+def test_benchmark_writes_manifest_raw_results_and_paired_summary(tmp_path):
+    import csv
+    import json
+    from research_lab.benchmark import build_parser, run_benchmark
+
+    args = build_parser().parse_args([
+        "--scenarios", "B",
+        "--seeds", "1",
+        "--seed-start", "9001",
+        "--items", "10",
+        "--output-dir", str(tmp_path),
+    ])
+    run_dir = run_benchmark(args)
+
+    with (run_dir / "manifest.json").open(encoding="utf-8") as handle:
+        manifest = json.load(handle)
+    with (run_dir / "episode_results.csv").open(newline="", encoding="utf-8") as handle:
+        episode_rows = list(csv.DictReader(handle))
+    with (run_dir / "paired_differences.csv").open(newline="", encoding="utf-8") as handle:
+        paired_rows = list(csv.DictReader(handle))
+
+    assert manifest["status"] == "completed"
+    assert manifest["config"]["seeds"] == [9001]
+    assert manifest["total_wall_seconds"] >= 0
+    assert len(episode_rows) == 5
+    assert len(paired_rows) == 4 * 12
+    assert all(row["completed"] == "True" for row in episode_rows)
