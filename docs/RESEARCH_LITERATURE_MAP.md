@@ -115,6 +115,41 @@
 - Relevance: Covers literature review, hypothesis generation, experiment design and execution, reporting, benchmarks, and reliability risks.
 - Status: Published survey. Use its verification and provenance themes when building our research agents.
 
+### 13. Reinforcement learning approach for outbound container stacking in container terminals (2025)
+- Journal: Computers & Industrial Engineering, article 111069.
+- DOI: https://doi.org/10.1016/j.cie.2025.111069
+- Method: Monte Carlo Q-learning for assigning arriving outbound containers to stacks, with a reward designed to reduce future rehandling.
+- Relevance: Directly addresses storage decisions whose consequences appear during later retrieval.
+- Fit: Very high conceptually. Compare the problem assumptions and data access before transferring the method.
+
+### 14. Data-driven reinforcement learning-based optimization of shared warehouse storage locations (2025)
+- Journal: Computers & Industrial Engineering, article 111195.
+- DOI: https://doi.org/10.1016/j.cie.2025.111195
+- Method: Demand indicators at multiple time granularities and RL for dynamic shared-storage allocation.
+- Relevance: Supports adding demand dynamics and shared-capacity constraints in a later simulator extension.
+- Fit: Adjacent to the current single-warehouse stack model.
+
+### 15. Deep Reinforcement Learning for path planning and storage policy in automated warehouses (2026)
+- Journal: European Journal of Operational Research, in press.
+- DOI: https://doi.org/10.1016/j.ejor.2026.08.040
+- Method: GRU-attention DRL for joint AGV path planning and storage assignment, with dynamic priorities and traffic.
+- Relevance: Strong future direction for a second simulator that couples storage allocation with mobile-robot routing.
+- Fit: Not directly implementable in the current simulator because it has no AGVs, aisle graph, paths, or collision constraints.
+
+### 16. A deep reinforcement learning framework for real-time joint task assignment and storage allocation problems considering random tasks in automated container terminals (2025)
+- Journal: Computers & Industrial Engineering, article 111544.
+- DOI: https://doi.org/10.1016/j.cie.2025.111544
+- Method: Attention-based actor and critic networks for joint AGV task assignment and storage allocation under task uncertainty.
+- Relevance: Supports a future multi-resource scheduling extension.
+- Fit: Adjacent; requires AGV tasks, travel times, and resource constraints absent from the current model.
+
+### 17. Multi-objective simulation-optimization for integrated automated storage and retrieval systems planning considering energy consumption (2024)
+- Journal: Computers & Industrial Engineering, article 109979.
+- DOI: https://doi.org/10.1016/j.cie.2024.109979
+- Method: Simulation-optimization with energy and travel-time objectives.
+- Relevance: Supports a later multi-objective benchmark that reports energy and travel trade-offs.
+- Fit: Adjacent; the current simulator must first model movement distance, equipment, and energy before these metrics are meaningful.
+
 ## E. How to use this literature
 
 For each paper, the literature registry should eventually record:
@@ -139,9 +174,11 @@ Do not copy a reported percentage or ranking into our project results. Paper res
 1. Lersteau & Shen (2022): method taxonomy.
 2. Tanaka et al. (2024): exact relocation objective and small-instance references.
 3. Wang et al. (2024): policy-guided MCTS.
-4. Wang et al. (2025): A* + PPO hybrid.
-5. Tang et al. (2024): prediction-assisted DRL.
-6. Zhou et al. (2026): broad CRP review.
-7. The two 2026 autonomous-research surveys: verification and provenance.
-8. Warehouse digital-twin papers: future system architecture.
-9. Lifelong MAPF: only when the simulator gains mobile robots and paths.
+4. Lee & Cho (2025): outbound stacking and future rehandling.
+5. Wang et al. (2025): A* + PPO hybrid.
+6. Tang et al. (2024): prediction-assisted DRL.
+7. Zhou et al. (2026): broad CRP review.
+8. The 2022 dynamic storage assignment study: evidence from a real warehouse.
+9. The two 2026 autonomous-research surveys: verification and provenance.
+10. Warehouse digital-twin and energy optimisation papers: future system architecture.
+11. Joint AGV/storage papers and Lifelong MAPF: only when the simulator gains mobile robots and paths.
