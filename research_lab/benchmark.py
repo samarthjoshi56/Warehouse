@@ -76,11 +76,28 @@ def run_episode(
     rollout_depth: int = 12,
     hybrid_models=None,
     top_k: int = 3,
+    dqn_checkpoint: str | None = None,
 ) -> dict:
     """Run one complete episode and record decision and episode latency."""
     env = WarehouseEnv(config)
     observation, reset_info = env.reset(seed=int(seed))
-    policy = make_policy(policy_name, int(seed), rollout_depth, hybrid_models=hybrid_models, top_k=top_k)
+    if policy_name == "Trained DQN":
+        if not dqn_checkpoint:
+            raise ValueError("Trained DQN requires --dqn-checkpoint")
+        from agents.dqn import DQNAgent, DQNConfig, flatten_observation
+        policy = DQNAgent(flatten_observation(observation).size, env.action_space.n, DQNConfig())
+        checkpoint_metadata = policy.load(dqn_checkpoint)
+        checkpoint_version = int(checkpoint_metadata.get("observation_version", 1))
+        if checkpoint_version != config.observation_version:
+            raise ValueError(
+                "DQN checkpoint observation version mismatch: "
+                f"expected {config.observation_version}, found {checkpoint_version}"
+            )
+    else:
+        policy = make_policy(
+            policy_name, int(seed), rollout_depth,
+            hybrid_models=hybrid_models, top_k=top_k
+        )
     terminated = bool(reset_info.get("terminated", False))
     truncated = False
     total_reward = 0.0
@@ -105,6 +122,8 @@ def run_episode(
         decision_started = time.perf_counter()
         if policy_name in {"Counterfactual", "Hybrid Score Top-K"}:
             action = policy.select_action(observation, mask, env=env)
+        elif policy_name == "Trained DQN":
+            action = policy.select_action(observation, explore=False)
         else:
             action = policy.select_action(observation, mask)
         decision_latencies_ms.append((time.perf_counter() - decision_started) * 1000.0)
@@ -235,6 +254,13 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         policies.append("Counterfactual")
     hybrid_models = None
     score_model_sha256 = None
+    dqn_checkpoint_sha256 = None
+    if args.dqn_checkpoint:
+        dqn_path = Path(args.dqn_checkpoint)
+        if not dqn_path.is_file():
+            raise FileNotFoundError(f"DQN checkpoint not found: {dqn_path}")
+        dqn_checkpoint_sha256 = hashlib.sha256(dqn_path.read_bytes()).hexdigest()
+        policies.append("Trained DQN")
     if args.score_model:
         score_model_path = Path(args.score_model)
         if not score_model_path.is_file():
@@ -266,6 +292,8 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         "top_k": args.top_k,
         "score_model_path": args.score_model,
         "score_model_sha256": score_model_sha256,
+        "dqn_checkpoint_path": args.dqn_checkpoint,
+        "dqn_checkpoint_sha256": dqn_checkpoint_sha256,
         "paired_reference": "Improved Greedy",
         "bootstrap_samples": 10000,
     }
@@ -292,6 +320,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
                         rollout_depth=args.rollout_depth,
                         hybrid_models=hybrid_models,
                         top_k=args.top_k,
+                        dqn_checkpoint=args.dqn_checkpoint,
                     )
                     if not result["completed"]:
                         raise RuntimeError(
@@ -346,6 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--temp-capacity", type=int, default=10)
     parser.add_argument("--include-counterfactual", action="store_true")
     parser.add_argument("--score-model", default=None, help="Counterfactual score-regression checkpoint for the hybrid top-k policy")
+    parser.add_argument("--dqn-checkpoint", default=None, help="Optional trained DQN checkpoint to include in the benchmark")
     parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--rollout-depth", type=int, default=12)
     parser.add_argument("--output-dir", default="artifacts/research_runs")
