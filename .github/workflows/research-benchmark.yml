@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: research-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   paired-baselines:
     runs-on: ubuntu-latest
