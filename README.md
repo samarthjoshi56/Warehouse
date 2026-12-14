@@ -69,6 +69,22 @@ python -m training.evaluate --checkpoint artifacts/dqn_warehouse.pt --scenario B
 
 The legacy evaluator defaults to seeds 200–229. These are historical test seeds and must not be used for tuning or new model selection. Use a new locked test set for each new research cycle. See `docs/BENCHMARK_PROTOCOL.md`.
 
+## Run a paired research benchmark
+
+The research benchmark runs the five heuristic policies on identical scenario and seed combinations. It writes raw episode results, descriptive summaries, paired differences against Improved Greedy, and a run manifest.
+
+```bash
+PYTHONPATH=. python -m research_lab.benchmark \
+  --scenarios ABC \
+  --seeds 30 \
+  --seed-start 5000 \
+  --items 40
+```
+
+Add `--include-counterfactual --rollout-depth 12` to include the cloned-environment counterfactual policy. This can be much slower because it evaluates candidate actions with simulator rollouts.
+
+Results are written under `artifacts/research_runs/<run-id>/`. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
+
 ## Scenarios
 
 - `A`: no expected retrieval-time information (POMDP setting).
@@ -88,6 +104,7 @@ The current research plan and benchmark rules are maintained separately from the
 - [Prioritized research backlog](docs/RESEARCH_BACKLOG.md)
 - [Autonomous research agent architecture](docs/RESEARCH_AGENT_ARCHITECTURE.md)
 - [Curated literature map](docs/RESEARCH_LITERATURE_MAP.md)
+- [Runtime and reproducibility audit](docs/RESEARCH_REPRODUCIBILITY_AUDIT.md)
 
 The research branch is based on `feature/3d-warehouse-simulation`. These documents do not change simulator behavior.
 
