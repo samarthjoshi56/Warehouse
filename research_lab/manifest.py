@@ -50,6 +50,8 @@ def current_git_commit(cwd: str | Path | None = None) -> str | None:
 
 def git_worktree_dirty(cwd: str | Path | None = None) -> bool | None:
     """Return whether tracked or staged changes exist, or None outside Git."""
+    if current_git_commit(cwd) is None:
+        return None
     try:
         tracked = subprocess.run(
             ["git", "diff", "--quiet"],
