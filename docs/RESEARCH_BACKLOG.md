@@ -160,9 +160,9 @@ Generate a report from machine-readable experiment artifacts. Every numerical cl
 ## P5 — Visual comparison and digital twin
 
 ### R5.1 Algorithm Arena
-**Status:** Existing 3D viewer foundation; comparison interface proposed.
+**Status:** Implemented in the research branch; browser validation pending.
 
-Run policies on the same initial state and episode seed. Display synchronized 2D/3D playback, decision timeline, metrics, and runtime.
+Run policies on the same initial state and episode seed. The Gradio app now produces a metric-difference table and a standalone two-pane 3D HTML report. Each pane has independent playback controls; timeline synchronization is not yet implemented. Add decision timeline, compute-cost metrics, and synchronized simulation-time comparison after validating the first version.
 
 ### R5.2 Decision explanation
 **Status:** Proposed.
