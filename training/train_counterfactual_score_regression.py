@@ -24,7 +24,8 @@ def main():
     if "metadata" in d:
         source_metadata = json.loads(str(d["metadata"].item()))
     else:
-        source_metadata = {"schema_version": 0, "rollout_depth": None, "continuation_policy": None}\n    X = d["states"].astype(np.float32)
+        source_metadata = {"schema_version": 0, "rollout_depth": None, "continuation_policy": None}
+    X = d["states"].astype(np.float32)
     mask = d["action_masks"].astype(bool)
     scores = d["candidate_scores"][:, :, 0].astype(np.float32)
     scenarios, seeds = d["scenario_ids"], d["seeds"]
