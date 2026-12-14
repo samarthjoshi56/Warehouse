@@ -119,3 +119,43 @@ def test_comparison_html_embeds_two_valid_recordings():
     assert "Improved Greedy" in document
     assert "DQN" in document
     assert "warehouse-recording" in document
+
+
+def test_algorithm_arena_runs_both_policies_on_identical_configuration(monkeypatch):
+    import json
+    from pathlib import Path
+    import app as warehouse_app
+
+    calls = []
+
+    def fake_run_demo_live(policy_name, scenario, num_items, seed, num_stacks=10, stack_height=5, temp_capacity=10):
+        calls.append((policy_name, scenario, num_items, seed, num_stacks, stack_height, temp_capacity))
+        recording = {
+            "snapshots": [{"sim_time": 0, "stacks": [], "temp_storage": []}],
+            "events": [],
+        }
+        metrics = {
+            "reshuffles": 1 if policy_name == "Policy A" else 2,
+            "retrieved": 10,
+            "failed": 0,
+            "unplaced": 0,
+            "total_retrieval_delay": 0,
+            "episode_return": -1,
+            "agent_decisions": 10,
+        }
+        yield None, metrics, json.dumps(recording), None
+
+    monkeypatch.setattr(warehouse_app, "run_demo_live", fake_run_demo_live)
+    report, report_path = warehouse_app.run_algorithm_comparison(
+        "Policy A", "Policy B", "B", 10, 42, 4, 3, 2
+    )
+
+    assert calls == [
+        ("Policy A", "B", 10, 42, 4, 3, 2),
+        ("Policy B", "B", 10, 42, 4, 3, 2),
+    ]
+    assert "B − A" in report
+    assert "| Reshuffles | 1 | 2 | 1.000 |" in report
+    html_report = Path(report_path).read_text(encoding="utf-8")
+    assert html_report.count("<iframe") == 2
+    assert "warehouse-recording" in html_report
