@@ -1,5 +1,5 @@
 """LIFO stack with capacity and compatibility enforcement."""
-from .exceptions import CapacityError
+from .exceptions import CapacityError, DuplicateItemError
 class Stack:
     def __init__(self,index:int,group:int,capacity:int):
         self.index=index; self.group=group; self.capacity=capacity; self._items=[]
@@ -13,6 +13,7 @@ class Stack:
     def top(self): return self._items[-1] if self._items else None
     def push(self,item):
         if self.height>=self.capacity: raise CapacityError(f"Stack {self.index} is full")
+        if any(existing.id == item.id for existing in self._items): raise DuplicateItemError(f"Item {item.id} is already in stack {self.index}")
         if not item.is_compatible(self.group): raise ValueError(f"Item {item.id} incompatible with stack group {self.group}")
         self._items.append(item); item.location=self.index; item.status="stored"; self.assert_invariant()
     def pop(self):

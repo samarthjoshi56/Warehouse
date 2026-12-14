@@ -5,8 +5,8 @@ class EpisodeRunner:
     def run(self,agent,seeds):
         results=[]
         for seed in seeds:
-            env=self.env_factory(); observation,_=env.reset(seed=int(seed)); agent.reset()
-            terminated=truncated=False; start=time.perf_counter()
+            env=self.env_factory(); observation,reset_info=env.reset(seed=int(seed)); agent.reset()
+            terminated=bool(reset_info.get("terminated",False)); truncated=False; start=time.perf_counter()
             while not (terminated or truncated):
                 mask=observation["action_mask"]
                 if not mask.any():

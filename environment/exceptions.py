@@ -9,3 +9,5 @@ class ItemNotFoundError(WarehouseError): """An item cannot be found in any physi
 class ItemConservationError(WarehouseError): """The item-conservation invariant was violated."""
 class RestoreFailure(WarehouseError): """A temporary item has no compatible destination."""
 class IncompatibleDestinationError(RestoreFailure): """A restore destination violates item compatibility."""
+
+class InsufficientTemporaryStorageError(WarehouseError): """A retrieval cannot stage all blockers in temporary storage."""

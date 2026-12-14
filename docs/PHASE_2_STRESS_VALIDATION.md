@@ -43,4 +43,4 @@ All 450 episodes completed all 40 retrievals. No item was failed or left unplace
 
 ## Validation boundary
 
-The test suite contains 16 automated tests. The Phase 1 testing plan describes a broader set of 38 cases. The remaining edge cases still require implementation and verification. Do not claim complete formal verification based on this report.
+Historical note: this stress run was performed before the current validation suite was complete. It is a separate 450-episode operational stress check, not evidence for the formal test matrix. The current feature branch now maps all 38 Phase 1.3 specification cases to executable tests; see `PHASE_1_3_VALIDATION_MATRIX.md` and the latest CI run for that validation. Neither test suite is a formal proof or a production safety certification.
