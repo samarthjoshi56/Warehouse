@@ -97,6 +97,24 @@ The score model checkpoint records the training rollout horizon. The hybrid reje
 
 Results are written under `artifacts/research_runs/<run-id>/`. Each run includes raw episode results, descriptive summaries, paired differences, a machine-readable manifest, and `paired_tests.csv` with two-sided Wilcoxon tests and Bonferroni-corrected p-values for reshuffles. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
 
+## Six-stage learning and hybrid experiment
+
+The reproducible learning workflow is defined in `.github/workflows/research-learning-experiments.yml`. It runs five independent DQN training seeds and five independent masked-PPO training seeds, selects one checkpoint per algorithm using validation seeds only, collects episode-separated counterfactual labels, trains a learned per-action score model, and compares all methods on a locked test set.
+
+Masked PPO is implemented in `agents/ppo.py` and trained with `python -m training.train_ppo`. The action mask is applied to the categorical policy distribution. The workflow trains on Scenario B and uses separate validation and test seed ranges. The final comparison includes the five heuristic baselines, selected DQN, selected PPO, full counterfactual rollout, and learned-score top-k rollout.
+
+Run the learning workflow from GitHub Actions or let a push to the research branch trigger it. It can take several hours. Model checkpoints, labels, validation reports, and raw comparison results are stored as workflow artifacts and are not committed to Git.
+
+The six stages are:
+1. Train five independent DQN checkpoints.
+2. Select DQN using validation episodes, then evaluate it on locked test seeds.
+3. Collect counterfactual labels by complete episode and train a score model with episode-level holdout.
+4. Evaluate the learned-score top-k hybrid at the same rollout horizon used to create its labels.
+5. Train and validate five independent action-masked PPO checkpoints.
+6. Compare all policies on the same locked test episodes, with paired confidence intervals and corrected significance tests.
+
+See `docs/LEARNING_EXPERIMENT_PLAN.md` for seed allocation, selection rules, and interpretation limits.
+
 ## Algorithm Arena
 
 The Gradio app includes an Algorithm Arena section. It runs two selected policies on the same scenario, warehouse dimensions, and episode seed. It returns a metric-difference table and a standalone HTML report with both 3D recordings side by side. Each recording has independent playback controls.
