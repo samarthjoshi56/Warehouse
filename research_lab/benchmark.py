@@ -79,6 +79,7 @@ def run_episode(
     hybrid_models=None,
     top_k: int = 3,
     dqn_checkpoint: str | None = None,
+    ppo_checkpoint: str | None = None,
 ) -> dict:
     """Run one complete episode and record decision and episode latency."""
     env = WarehouseEnv(config)
@@ -93,6 +94,19 @@ def run_episode(
         if checkpoint_version != config.observation_version:
             raise ValueError(
                 "DQN checkpoint observation version mismatch: "
+                f"expected {config.observation_version}, found {checkpoint_version}"
+            )
+    elif policy_name == "Masked PPO":
+        if not ppo_checkpoint:
+            raise ValueError("Masked PPO requires --ppo-checkpoint")
+        from agents.dqn import flatten_observation
+        from agents.ppo import MaskedPPOAgent, PPOConfig
+        policy = MaskedPPOAgent(flatten_observation(observation).size, env.action_space.n, PPOConfig())
+        checkpoint_metadata = policy.load(ppo_checkpoint)
+        checkpoint_version = int(checkpoint_metadata.get("observation_version", 1))
+        if checkpoint_version != config.observation_version:
+            raise ValueError(
+                "PPO checkpoint observation version mismatch: "
                 f"expected {config.observation_version}, found {checkpoint_version}"
             )
     else:
@@ -135,6 +149,8 @@ def run_episode(
                 hybrid_fallback_decisions += 1
         elif policy_name == "Trained DQN":
             action = policy.select_action(observation, explore=False)
+        elif policy_name == "Masked PPO":
+            action = policy.act(observation, explore=False)[0]
         else:
             action = policy.select_action(observation, mask)
         decision_latencies_ms.append((time.perf_counter() - decision_started) * 1000.0)
@@ -344,12 +360,19 @@ def run_benchmark(args: argparse.Namespace) -> Path:
     hybrid_models = None
     score_model_sha256 = None
     dqn_checkpoint_sha256 = None
+    ppo_checkpoint_sha256 = None
     if args.dqn_checkpoint:
         dqn_path = Path(args.dqn_checkpoint)
         if not dqn_path.is_file():
             raise FileNotFoundError(f"DQN checkpoint not found: {dqn_path}")
         dqn_checkpoint_sha256 = hashlib.sha256(dqn_path.read_bytes()).hexdigest()
         policies.append("Trained DQN")
+    if args.ppo_checkpoint:
+        ppo_path = Path(args.ppo_checkpoint)
+        if not ppo_path.is_file():
+            raise FileNotFoundError(f"PPO checkpoint not found: {ppo_path}")
+        ppo_checkpoint_sha256 = hashlib.sha256(ppo_path.read_bytes()).hexdigest()
+        policies.append("Masked PPO")
     if args.score_model:
         score_model_path = Path(args.score_model)
         if not score_model_path.is_file():
@@ -386,6 +409,8 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         "score_model_sha256": score_model_sha256,
         "dqn_checkpoint_path": args.dqn_checkpoint,
         "dqn_checkpoint_sha256": dqn_checkpoint_sha256,
+        "ppo_checkpoint_path": args.ppo_checkpoint,
+        "ppo_checkpoint_sha256": ppo_checkpoint_sha256,
         "paired_reference": "Improved Greedy",
         "bootstrap_samples": 10000,
     }
@@ -416,6 +441,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
                         hybrid_models=hybrid_models,
                         top_k=args.top_k,
                         dqn_checkpoint=args.dqn_checkpoint,
+                        ppo_checkpoint=args.ppo_checkpoint,
                     )
                     if not result["completed"]:
                         raise RuntimeError(
@@ -481,6 +507,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--include-counterfactual", action="store_true")
     parser.add_argument("--score-model", default=None, help="Counterfactual score-regression checkpoint for the hybrid top-k policy")
     parser.add_argument("--dqn-checkpoint", default=None, help="Optional trained DQN checkpoint to include in the benchmark")
+    parser.add_argument("--ppo-checkpoint", default=None, help="Optional masked PPO checkpoint to include in the benchmark")
     parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--rollout-depth", type=int, default=12)
     parser.add_argument("--output-dir", default="artifacts/research_runs")
