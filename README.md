@@ -81,6 +81,8 @@ PYTHONPATH=. python -m research_lab.benchmark \
   --items 40
 ```
 
+Add `--dqn-checkpoint artifacts/dqn_warehouse.pt` to include a trained DQN checkpoint. The runner verifies the checkpoint observation version and records its SHA-256 hash in the manifest.
+
 Add `--include-counterfactual --rollout-depth 12` to include the cloned-environment counterfactual policy. This can be much slower because it evaluates candidate actions with simulator rollouts.
 
 To compare the learned-score top-k hybrid, first collect labels at the same rollout horizon, train the per-action score model, and then pass its checkpoint to the benchmark:
