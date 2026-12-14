@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 import hashlib
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -70,6 +71,22 @@ def git_worktree_dirty(cwd: str | Path | None = None) -> bool | None:
         return None
 
 
+def cpu_description() -> str:
+    """Return a useful CPU model name across Linux and non-Linux hosts."""
+    for candidate in (platform.processor(), platform.uname().processor):
+        if candidate and candidate.strip():
+            return candidate.strip()
+    cpuinfo = Path("/proc/cpuinfo")
+    try:
+        for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+            key, separator, value = line.partition(":")
+            if separator and key.strip().lower() in {"model name", "hardware"} and value.strip():
+                return value.strip()
+    except OSError:
+        pass
+    return "unknown"
+
+
 def installed_versions() -> dict[str, str | None]:
     versions: dict[str, str | None] = {}
     for package in TRACKED_PACKAGES:
@@ -90,7 +107,7 @@ def build_manifest(
     """Build a run manifest before execution begins."""
     config_copy = json.loads(canonical_json(config))
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "run_id": run_id,
         "created_at_utc": utc_now(),
         "completed_at_utc": None,
@@ -100,7 +117,9 @@ def build_manifest(
         "git_worktree_dirty": git_worktree_dirty(cwd),
         "python_version": sys.version,
         "platform": platform.platform(),
-        "cpu": platform.processor(),
+        "cpu": cpu_description(),
+        "logical_cpu_count": os.cpu_count(),
+        "machine": platform.machine(),
         "packages": installed_versions(),
         "command": command or sys.argv,
         "config": config_copy,
