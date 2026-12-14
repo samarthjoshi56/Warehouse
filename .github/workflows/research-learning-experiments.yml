@@ -30,13 +30,14 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
+          pip install -r requirements-test.txt
           pip install -r requirements-research.txt
-          pip install pytest
           pip check
+          python -m playwright install --with-deps chromium
       - name: Validate source and tests
         run: |
           python -m compileall -q agents training research_lab
-          pytest -q
+          PYTHONPATH=. python -m pytest -q
       - name: Train five independent DQN runs
         run: |
           mkdir -p artifacts/learning_experiments/dqn
