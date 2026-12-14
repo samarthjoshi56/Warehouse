@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - "research/**"
+  pull_request:
+    branches:
+      - "feature/3d-warehouse-simulation"
   workflow_dispatch:
 
 permissions:
