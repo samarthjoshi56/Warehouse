@@ -43,7 +43,7 @@ Use a staged scale:
 - Full: 100 items.
 - Stress: larger sizes only after simulator limits and runtime are measured.
 
-Keep stack count, stack height, temporary capacity, group count, and timing distributions in the experiment configuration. Do not compare results from different configurations as if they were paired.
+Keep stack count, stack height, temporary capacity, group count, explicit per-stack group compatibility, observation version, and timing distributions in the experiment configuration. The research runner exposes `--num-groups` and `--stack-groups`. Do not compare results from different configurations as if they were paired.
 
 ## 5. Seed protocol
 
