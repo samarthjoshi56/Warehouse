@@ -59,7 +59,7 @@ Pipeline:
 4. Run the same continuation policy and horizon.
 5. Choose the lowest measured rollout cost.
 
-Compare k = 1, 2, 3, and all legal actions. Use the same episode seeds and rollout horizon.
+Compare k = 1, 2, 3, and all legal actions. Use the same episode seeds and rollout horizon. Treat the learned cost as a surrogate: validate its ranking regret against exact costs on tractable small instances when the R3.1 solver is available.
 
 Primary outputs:
 - Reshuffles.
@@ -151,7 +151,7 @@ Compare against the current per-action MLP cost model and hand-designed search o
 ### R3.1 Exact small-instance solver
 **Status:** Proposed.
 
-Define a restricted deterministic instance with fixed arrivals, known retrieval schedule, stack capacities, compatibility, and temporary-storage semantics. Build an exact dynamic-programming, branch-and-bound, CP-SAT, or MILP reference. Validate against exhaustive enumeration on the smallest instances.
+Define a restricted deterministic instance with fixed arrivals, known retrieval schedule, stack capacities, compatibility, and temporary-storage semantics. Build an exact dynamic-programming, branch-and-bound, CP-SAT, or MILP reference. Validate against exhaustive enumeration on the smallest instances. Use exact costs to test how well the current surrogate score-regression model ranks actions; do not assume a learned proxy preserves the true relocation optimum.
 
 Do not use an exact CRP formulation without proving that its assumptions match the simulator.
 
