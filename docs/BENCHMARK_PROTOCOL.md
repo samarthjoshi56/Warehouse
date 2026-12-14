@@ -79,8 +79,10 @@ Do not tune on the historical DQN test seeds 200–229. Keep those results as a 
 
 - Total wall-clock episode time.
 - Mean and p95 policy decision latency.
+- Total rollout evaluations and hybrid fallback decisions.
 - Mean number of candidate evaluations per decision.
 - Number of simulator clones / rollouts.
+- Hybrid fallback decision count when a legal action lacks a valid learned score model.
 - Model inference time.
 - Peak memory, when available.
 
