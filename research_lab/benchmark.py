@@ -245,6 +245,78 @@ def summarize(rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return summary, paired
 
 
+def paired_primary_tests(rows: list[dict]) -> list[dict]:
+    """Run predeclared two-sided Wilcoxon tests for reshuffles vs Improved Greedy.
+
+    Bonferroni correction is applied across policy comparisons within each
+    scenario. Exact ties across every paired episode produce p=1.0.
+    """
+    from scipy.stats import wilcoxon
+
+    by_key = {
+        (row["scenario"], row["policy"], int(row["seed"])): row
+        for row in rows
+    }
+    scenarios = sorted({row["scenario"] for row in rows})
+    policies = sorted({
+        row["policy"] for row in rows
+        if row["policy"] != "Improved Greedy"
+    })
+    output: list[dict] = []
+
+    for scenario in scenarios:
+        comparisons: list[dict] = []
+        for policy in policies:
+            common_seeds = sorted(
+                seed for (sc, name, seed) in by_key
+                if sc == scenario
+                and name == policy
+                and (scenario, "Improved Greedy", seed) in by_key
+            )
+            differences = [
+                float(by_key[(scenario, policy, seed)]["reshuffles"])
+                - float(by_key[(scenario, "Improved Greedy", seed)]["reshuffles"])
+                for seed in common_seeds
+            ]
+            if len(differences) < 2:
+                p_value = None
+            elif all(value == 0.0 for value in differences):
+                p_value = 1.0
+            else:
+                p_value = float(wilcoxon(
+                    differences,
+                    zero_method="wilcox",
+                    alternative="two-sided",
+                ).pvalue)
+            comparisons.append({
+                "scenario": scenario,
+                "policy": policy,
+                "reference": "Improved Greedy",
+                "metric": "reshuffles",
+                "test": "two-sided Wilcoxon signed-rank",
+                "paired_episodes": len(differences),
+                "mean_difference": float(statistics.fmean(differences)) if differences else None,
+                "median_difference": float(statistics.median(differences)) if differences else None,
+                "p_value": p_value,
+            })
+
+        correction_count = sum(row["p_value"] is not None for row in comparisons)
+        for row in comparisons:
+            p_value = row["p_value"]
+            row["bonferroni_p_value"] = (
+                min(1.0, p_value * correction_count)
+                if p_value is not None and correction_count
+                else None
+            )
+            row["significant_0_05"] = (
+                row["bonferroni_p_value"] < 0.05
+                if row["bonferroni_p_value"] is not None
+                else None
+            )
+            output.append(row)
+    return output
+
+
 def write_csv(path: Path, rows: list[dict]) -> None:
     if not rows:
         raise ValueError(f"No rows to write: {path}")
@@ -356,9 +428,12 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         raw_path = run_dir / "episode_results.csv"
         summary_path = run_dir / "summary.csv"
         paired_path = run_dir / "paired_differences.csv"
+        tests_path = run_dir / "paired_tests.csv"
+        paired_tests = paired_primary_tests(rows)
         write_csv(raw_path, rows)
         write_csv(summary_path, summary)
         write_csv(paired_path, paired)
+        write_csv(tests_path, paired_tests)
 
         manifest["status"] = "completed"
         manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
@@ -367,6 +442,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
             "episode_results": str(raw_path),
             "summary": str(summary_path),
             "paired_differences": str(paired_path),
+            "paired_primary_tests": str(tests_path),
         }
         write_manifest(manifest_path, manifest)
         print(json.dumps({
@@ -375,6 +451,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
             "episode_rows": len(rows),
             "summary_rows": len(summary),
             "paired_rows": len(paired),
+            "paired_test_rows": len(paired_tests),
             "manifest": str(manifest_path),
         }, indent=2))
         return run_dir
