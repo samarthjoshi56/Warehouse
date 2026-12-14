@@ -30,6 +30,17 @@ class ReplayBuffer:
         self.position = (i + 1) % self.capacity
         self.size = min(self.size + 1, self.capacity)
 
+    def extend_last_transition(self, reward, next_state, next_mask, done) -> bool:
+        """Attach autonomous no-action rewards to the preceding agent decision."""
+        if self.size == 0:
+            return False
+        index = (self.position - 1) % self.capacity
+        self.rewards[index] += float(reward)
+        self.next_states[index] = np.asarray(next_state, dtype=np.float32)
+        self.next_masks[index] = np.asarray(next_mask, dtype=bool)
+        self.dones[index] = float(done)
+        return True
+
     def sample(self, batch_size: int) -> dict[str, np.ndarray]:
         if batch_size > self.size:
             raise ValueError("batch_size exceeds current replay size")
