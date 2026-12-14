@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -233,7 +234,12 @@ def run_benchmark(args: argparse.Namespace) -> Path:
     if args.include_counterfactual:
         policies.append("Counterfactual")
     hybrid_models = None
+    score_model_sha256 = None
     if args.score_model:
+        score_model_path = Path(args.score_model)
+        if not score_model_path.is_file():
+            raise FileNotFoundError(f"Score-model checkpoint not found: {score_model_path}")
+        score_model_sha256 = hashlib.sha256(score_model_path.read_bytes()).hexdigest()
         from agents.hybrid_counterfactual import HybridScoreRollout
         hybrid_template = HybridScoreRollout.from_checkpoint(
             args.score_model,
@@ -257,6 +263,9 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         "policies": policies,
         "include_counterfactual": args.include_counterfactual,
         "rollout_depth": args.rollout_depth,
+        "top_k": args.top_k,
+        "score_model_path": args.score_model,
+        "score_model_sha256": score_model_sha256,
         "paired_reference": "Improved Greedy",
         "bootstrap_samples": 10000,
     }
