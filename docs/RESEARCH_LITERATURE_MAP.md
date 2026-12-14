@@ -69,19 +69,27 @@
 - Coverage: ML applications in storage location assignment, order picking, and warehouse management.
 - Relevance: Helps distinguish our stack placement task from broader SLAP and order-picking problems.
 
-### 10. Deep reinforcement learning for dynamic order picking in warehouse operations (2025)
+### 10. Dynamic Storage Location Assignment in Warehouses Using Deep Reinforcement Learning (2022)
+- Journal: Technologies, 10(6), 129.
+- DOI: https://doi.org/10.3390/technologies10060129
+- Method: Action-masked PPO using warehouse capacity, multi-hot product identity, re-entry status, and date features. The authors compared PPO with DQN and report better learning behavior for PPO in their case study.
+- Evidence: Five training seeds and a chronological train/test split using 12 months for training and two later months for testing. The paper reports 6.3% lower transport cost than the manual ABC baseline. A DoS-Quantile heuristic achieved lower total cost than PPO in the reported test table, so PPO did not beat every benchmark.
+- Relevance: Strong reason to add masked PPO as a controlled baseline before investing in GNN complexity. Also shows the value of temporal holdouts and real operational data.
+- Fit: High for the storage-assignment theme, but not a direct match for the current finite-stack reshuffling objective.
+
+### 11. Deep reinforcement learning for dynamic order picking in warehouse operations (2025)
 - Journal: Computers & Operations Research, 182, 107112.
 - DOI: https://doi.org/10.1016/j.cor.2025.107112
 - Relevance: Dynamic order picking with an autonomous picking device. Useful for a later extension into routing and resource scheduling.
 - Fit: Adjacent, not a direct benchmark for stack reshuffling.
 
-### 11. AI-enhanced Digital Twin systems for warehouse logistics optimization: A review of challenges with solutions and future directions (2026)
+### 12. AI-enhanced Digital Twin systems for warehouse logistics optimization: A review of challenges with solutions and future directions (2026)
 - Journal: ICT Express, 12(2), 459–479.
 - DOI: https://doi.org/10.1016/j.icte.2026.01.009
 - Relevance: Frames the digital twin as a combination of a virtual warehouse, AI optimisation, IoT, and operational data.
 - Fit: Useful for architecture and future integration. The current project is a simulation-backed digital-twin prototype, not a connected industrial digital twin.
 
-### 12. Towards a digital twin solution for manual order-picking operations in a wholesale distribution center (2026)
+### 13. Towards a digital twin solution for manual order-picking operations in a wholesale distribution center (2026)
 - Journal: Simulation Modelling Practice and Theory, 147, 103246.
 - DOI: https://doi.org/10.1016/j.simpat.2025.103246
 - Relevance: Real-world warehouse process modelling and simulation-based decision support.
@@ -89,35 +97,35 @@
 
 ## C. Additional storage, robotics, and energy literature
 
-### 13. Reinforcement learning approach for outbound container stacking in container terminals (2025)
+### 14. Reinforcement learning approach for outbound container stacking in container terminals (2025)
 - Journal: Computers & Industrial Engineering, article 111069.
 - DOI: https://doi.org/10.1016/j.cie.2025.111069
 - Method: Monte Carlo Q-learning for assigning arriving outbound containers to stacks, with a reward designed to reduce future rehandling.
 - Relevance: Directly addresses storage decisions whose consequences appear during later retrieval.
 - Fit: Very high conceptually. Compare the problem assumptions and data access before transferring the method.
 
-### 14. Data-driven reinforcement learning-based optimization of shared warehouse storage locations (2025)
+### 15. Data-driven reinforcement learning-based optimization of shared warehouse storage locations (2025)
 - Journal: Computers & Industrial Engineering, article 111195.
 - DOI: https://doi.org/10.1016/j.cie.2025.111195
 - Method: Demand indicators at multiple time granularities and RL for dynamic shared-storage allocation.
 - Relevance: Supports adding demand dynamics and shared-capacity constraints in a later simulator extension.
 - Fit: Adjacent to the current single-warehouse stack model.
 
-### 15. Deep Reinforcement Learning for path planning and storage policy in automated warehouses (2026)
+### 16. Deep Reinforcement Learning for path planning and storage policy in automated warehouses (2026)
 - Journal: European Journal of Operational Research, in press.
 - DOI: https://doi.org/10.1016/j.ejor.2026.08.040
 - Method: GRU-attention DRL for joint AGV path planning and storage assignment, with dynamic priorities and traffic.
 - Relevance: Strong future direction for a second simulator that couples storage allocation with mobile-robot routing.
 - Fit: Not directly implementable in the current simulator because it has no AGVs, aisle graph, paths, or collision constraints.
 
-### 16. A deep reinforcement learning framework for real-time joint task assignment and storage allocation problems considering random tasks in automated container terminals (2025)
+### 17. A deep reinforcement learning framework for real-time joint task assignment and storage allocation problems considering random tasks in automated container terminals (2025)
 - Journal: Computers & Industrial Engineering, article 111544.
 - DOI: https://doi.org/10.1016/j.cie.2025.111544
 - Method: Attention-based actor and critic networks for joint AGV task assignment and storage allocation under task uncertainty.
 - Relevance: Supports a future multi-resource scheduling extension.
 - Fit: Adjacent; requires AGV tasks, travel times, and resource constraints absent from the current model.
 
-### 17. Multi-objective simulation-optimization for integrated automated storage and retrieval systems planning considering energy consumption (2024)
+### 18. Multi-objective simulation-optimization for integrated automated storage and retrieval systems planning considering energy consumption (2024)
 - Journal: Computers & Industrial Engineering, article 109979.
 - DOI: https://doi.org/10.1016/j.cie.2024.109979
 - Method: Simulation-optimization with energy and travel-time objectives.
@@ -126,13 +134,13 @@
 
 ## D. Multi-agent planning and graph-based optimisation
 
-### 18. Lifelong Multi-Agent Path Finding in Large-Scale Warehouses (AAAI 2021)
+### 19. Lifelong Multi-Agent Path Finding in Large-Scale Warehouses (AAAI 2021)
 - DOI: https://doi.org/10.1609/AAAI.V35I13.17344
 - Method: Rolling-Horizon Collision Resolution for continual multi-agent path finding; evaluated at large warehouse scales.
 - Relevance: Foundation for a later robot-navigation extension.
 - Fit: Not applicable to the current stack-placement action space. Do not add MAPF until robot positions, paths, aisle geometry, and collision constraints exist in the simulator.
 
-### 19. Reversible Action Design for Combinatorial Optimization with Reinforcement Learning (2021)
+### 20. Reversible Action Design for Combinatorial Optimization with Reinforcement Learning (2021)
 - Authors: Fan Yao, Renqin Cai, Hongning Wang.
 - Paper: https://arxiv.org/abs/2102.07210
 - Method: GNN representations and deep Q-learning over reversible perturbations of graph solutions.
@@ -141,12 +149,12 @@
 
 ## E. Autonomous research agents and verification
 
-### 20. Autonomous Research Agents: A Survey of AI Scientists and the Verification Gap (2026)
+### 21. Autonomous Research Agents: A Survey of AI Scientists and the Verification Gap (2026)
 - Paper: https://arxiv.org/abs/2608.05179
 - Relevance: Highlights the gap between generated research claims and reproducible evidence. Supports independent verification, traceable artifacts, and human approval gates in our research lab.
 - Status: Preprint; treat as a survey contribution, not a peer-reviewed result unless its publication status changes.
 
-### 21. Large Language Model Agents for Autonomous Scientific Research: A Lifecycle Survey of Methods, Systems, Benchmarks, and Risks (2026)
+### 22. Large Language Model Agents for Autonomous Scientific Research: A Lifecycle Survey of Methods, Systems, Benchmarks, and Risks (2026)
 - Journal: Journal of Superintelligence, 1(2), 8.
 - DOI: https://doi.org/10.3390/superintelligence1020008
 - Relevance: Covers literature review, hypothesis generation, experiment design and execution, reporting, benchmarks, and reliability risks.
