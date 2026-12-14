@@ -99,3 +99,21 @@ def test_observation_v1_remains_default_and_compatible():
     assert cfg.observation_version == 1
     assert obs["grid"].shape == (3, 2, 6)
     assert obs["incoming_item"].shape == (4,)
+
+
+def test_replay_buffer_extends_last_transition_with_autonomous_reward():
+    buffer = ReplayBuffer(4, observation_dim=3, action_dim=2, seed=5)
+    buffer.add([1, 2, 3], 1, 0.5, [2, 3, 4], False, [False, False])
+    updated = buffer.extend_last_transition(
+        2.0, [3, 4, 5], [False, False], True
+    )
+    assert updated is True
+    assert buffer.rewards[0] == 2.5
+    assert buffer.dones[0] == 1.0
+    np.testing.assert_array_equal(buffer.next_states[0], [3, 4, 5])
+    np.testing.assert_array_equal(buffer.next_masks[0], [False, False])
+
+
+def test_replay_buffer_does_not_extend_when_no_transition_exists():
+    buffer = ReplayBuffer(4, observation_dim=3, action_dim=2, seed=6)
+    assert buffer.extend_last_transition(1.0, [0, 0, 0], [False, False], True) is False
