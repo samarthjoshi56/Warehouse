@@ -87,33 +87,7 @@
 - Relevance: Real-world warehouse process modelling and simulation-based decision support.
 - Fit: Adjacent; useful for the future validation and operational-data roadmap.
 
-## C. Multi-agent planning and graph-based optimisation
-
-### 13. Lifelong Multi-Agent Path Finding in Large-Scale Warehouses (AAAI 2021)
-- DOI: https://doi.org/10.1609/AAAI.V35I13.17344
-- Method: Rolling-Horizon Collision Resolution for continual multi-agent path finding; evaluated at large warehouse scales.
-- Relevance: Foundation for a later robot-navigation extension.
-- Fit: Not applicable to the current stack-placement action space. Do not add MAPF until robot positions, paths, aisle geometry, and collision constraints exist in the simulator.
-
-### 14. Reversible Action Design for Combinatorial Optimization with Reinforcement Learning (2021)
-- Authors: Fan Yao, Renqin Cai, Hongning Wang.
-- Paper: https://arxiv.org/abs/2102.07210
-- Method: GNN representations and deep Q-learning over reversible perturbations of graph solutions.
-- Relevance: Useful background for graph-based combinatorial optimisation and non-greedy action design.
-- Fit: Methodological inspiration, not a direct warehouse solution.
-
-## D. Autonomous research agents and verification
-
-### 15. Autonomous Research Agents: A Survey of AI Scientists and the Verification Gap (2026)
-- Paper: https://arxiv.org/abs/2608.05179
-- Relevance: Highlights the gap between generated research claims and reproducible evidence. Supports independent verification, traceable artifacts, and human approval gates in our research lab.
-- Status: Preprint; treat as a survey contribution, not a peer-reviewed result unless its publication status changes.
-
-### 16. Large Language Model Agents for Autonomous Scientific Research: A Lifecycle Survey of Methods, Systems, Benchmarks, and Risks (2026)
-- Journal: Journal of Superintelligence, 1(2), 8.
-- DOI: https://doi.org/10.3390/superintelligence1020008
-- Relevance: Covers literature review, hypothesis generation, experiment design and execution, reporting, benchmarks, and reliability risks.
-- Status: Published survey. Use its verification and provenance themes when building our research agents.
+## C. Additional storage, robotics, and energy literature
 
 ### 13. Reinforcement learning approach for outbound container stacking in container terminals (2025)
 - Journal: Computers & Industrial Engineering, article 111069.
@@ -150,7 +124,35 @@
 - Relevance: Supports a later multi-objective benchmark that reports energy and travel trade-offs.
 - Fit: Adjacent; the current simulator must first model movement distance, equipment, and energy before these metrics are meaningful.
 
-## E. How to use this literature
+## D. Multi-agent planning and graph-based optimisation
+
+### 18. Lifelong Multi-Agent Path Finding in Large-Scale Warehouses (AAAI 2021)
+- DOI: https://doi.org/10.1609/AAAI.V35I13.17344
+- Method: Rolling-Horizon Collision Resolution for continual multi-agent path finding; evaluated at large warehouse scales.
+- Relevance: Foundation for a later robot-navigation extension.
+- Fit: Not applicable to the current stack-placement action space. Do not add MAPF until robot positions, paths, aisle geometry, and collision constraints exist in the simulator.
+
+### 19. Reversible Action Design for Combinatorial Optimization with Reinforcement Learning (2021)
+- Authors: Fan Yao, Renqin Cai, Hongning Wang.
+- Paper: https://arxiv.org/abs/2102.07210
+- Method: GNN representations and deep Q-learning over reversible perturbations of graph solutions.
+- Relevance: Useful background for graph-based combinatorial optimisation and non-greedy action design.
+- Fit: Methodological inspiration, not a direct warehouse solution.
+
+## E. Autonomous research agents and verification
+
+### 20. Autonomous Research Agents: A Survey of AI Scientists and the Verification Gap (2026)
+- Paper: https://arxiv.org/abs/2608.05179
+- Relevance: Highlights the gap between generated research claims and reproducible evidence. Supports independent verification, traceable artifacts, and human approval gates in our research lab.
+- Status: Preprint; treat as a survey contribution, not a peer-reviewed result unless its publication status changes.
+
+### 21. Large Language Model Agents for Autonomous Scientific Research: A Lifecycle Survey of Methods, Systems, Benchmarks, and Risks (2026)
+- Journal: Journal of Superintelligence, 1(2), 8.
+- DOI: https://doi.org/10.3390/superintelligence1020008
+- Relevance: Covers literature review, hypothesis generation, experiment design and execution, reporting, benchmarks, and reliability risks.
+- Status: Published survey. Use its verification and provenance themes when building our research agents.
+
+## F. How to use this literature
 
 For each paper, the literature registry should eventually record:
 
@@ -169,7 +171,7 @@ For each paper, the literature registry should eventually record:
 
 Do not copy a reported percentage or ranking into our project results. Paper results and our reproduced results must remain separate.
 
-## F. Highest-value reading order
+## G. Highest-value reading order
 
 1. Lersteau & Shen (2022): method taxonomy.
 2. Tanaka et al. (2024): exact relocation objective and small-instance references.
