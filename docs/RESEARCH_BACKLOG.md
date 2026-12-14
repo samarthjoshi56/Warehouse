@@ -82,6 +82,26 @@ Compare:
 
 Do not compare horizons on different seed sets. Measure runtime scaling with items and legal action count.
 
+### R1.5 Masked PPO baseline
+**Status:** Proposed; high priority based on warehouse literature.
+
+A real-warehouse dynamic storage assignment study reports that action-masked PPO learned more effectively than DQN in its setting. This is not proof that PPO will win in our simulator, but it makes PPO a necessary controlled baseline before we add graph encoders.
+
+Experiment:
+- Use the same observation semantics and action mask as DQN.
+- Keep reward, simulator, training scenarios, and evaluation episodes fixed.
+- Compare PPO and DQN across at least five independent training seeds.
+- Compare both against Improved Greedy and the other heuristic baselines.
+- Report sample efficiency, final performance, training stability, inference latency, and variance across training seeds.
+- Audit the Gymnasium / Stable-Baselines3 / sb3-contrib version compatibility before adding dependencies. A custom PPO implementation is an alternative if the maskable implementation conflicts with the repository's Gymnasium version.
+
+Acceptance:
+- Identical environment and reward definition.
+- Correct action masking in both training and inference.
+- No test-seed use for hyperparameter selection.
+- Paired test metrics and uncertainty intervals.
+- Checkpoint and training configuration are reproducible.
+
 ### R1.4 Beam search / policy-guided MCTS
 **Status:** Proposed.
 
