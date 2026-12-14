@@ -8,8 +8,8 @@ Test whether learned policies improve the existing warehouse simulator. The refe
 
 | Purpose | Seed range | Use |
 |---|---:|---|
-| DQN training | 10000–10459, in five independent runs | 60 episodes per training seed, Scenario B |
-| PPO training | 20000–20459, in five independent runs | 60 episodes per training seed, Scenario B |
+| DQN training | 10000–10059, 10100–10159, 10200–10259, 10300–10359, 10400–10459 | 60 episodes per training seed, Scenario B |
+| PPO training | 20000–20059, 20100–20159, 20200–20259, 20300–20359, 20400–20459 | 60 episodes per training seed, Scenario B |
 | Validation | 7000–7019 | Select one checkpoint per algorithm |
 | Counterfactual label collection | 30000–30009 per scenario | Training data for the score model; 20 items, rollout horizon 6 |
 | Final locked test | 8000–8029 per scenario | One final comparison; 40 items |
@@ -22,7 +22,7 @@ Train five independent masked Double-DQN models. Each run has its own random see
 
 ## Stage 2 — DQN validation and test
 
-Select the checkpoint with the lowest mean reshuffle count on Scenario B validation episodes. Use return only as a deterministic tie-breaker. The selected checkpoint is then included in the final locked test benchmark across A/B/C.
+Select the checkpoint with the lowest mean reshuffle count on Scenario B validation episodes. Compare the selected checkpoint with Improved Greedy on the same validation seeds. Use return only as a deterministic tie-breaker. The selected checkpoint is then included in the final locked test benchmark across A/B/C.
 
 The selected model's validation score is not an unbiased estimate of generalisation. Use only the locked test result for final claims.
 
