@@ -53,7 +53,7 @@ pytest -q
 
 ## Train DQN
 
-Training uses seeds 0–49 by default, as specified in `docs/EXPERIMENTAL_DESIGN.md`.
+Training defaults to seeds 0–49. Define and record separate training, validation, and test seed sets for each new experiment. See `docs/BENCHMARK_PROTOCOL.md`.
 
 ```bash
 python -m training.train_dqn --episodes 50 --seed-start 0 --scenario B --output artifacts/dqn_warehouse.pt
@@ -67,7 +67,7 @@ The command writes a PyTorch checkpoint and per-episode CSV log. Observation V1 
 python -m training.evaluate --checkpoint artifacts/dqn_warehouse.pt --scenario B --output artifacts/test_results.csv
 ```
 
-The default test set is seeds 200–229. The evaluator compares DQN with all five baselines and writes raw and statistical summary CSV files. The primary ranking metric is total reshuffles; report all metrics and confidence intervals. Do not tune on test seeds.
+The legacy evaluator defaults to seeds 200–229. These are historical test seeds and must not be used for tuning or new model selection. Use a new locked test set for each new research cycle. See `docs/BENCHMARK_PROTOCOL.md`.
 
 ## Scenarios
 
@@ -78,6 +78,18 @@ The default test set is seeds 200–229. The evaluator compares DQN with all fiv
 ## Hugging Face Spaces
 
 Set the Space SDK to **Gradio** and use `app.py` as the entry point. Upload a trained checkpoint to `artifacts/dqn_warehouse.pt` to enable the DQN option. Without a checkpoint, the demo runs the heuristic baselines only.
+
+## Research program
+
+The current research plan and benchmark rules are maintained separately from the simulator implementation:
+
+- [Research program and hypotheses](docs/RESEARCH_PROGRAM.md)
+- [Benchmark and statistical protocol](docs/BENCHMARK_PROTOCOL.md)
+- [Prioritized research backlog](docs/RESEARCH_BACKLOG.md)
+- [Autonomous research agent architecture](docs/RESEARCH_AGENT_ARCHITECTURE.md)
+- [Curated literature map](docs/RESEARCH_LITERATURE_MAP.md)
+
+The research branch is based on `feature/3d-warehouse-simulation`. These documents do not change simulator behavior.
 
 ## Experimental research extensions
 
