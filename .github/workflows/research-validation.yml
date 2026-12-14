@@ -6,6 +6,10 @@ on:
       - "research/**"
   workflow_dispatch:
 
+concurrency:
+  group: research-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
