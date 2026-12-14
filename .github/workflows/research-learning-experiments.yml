@@ -1,0 +1,100 @@
+name: Warehouse learning and hybrid research experiment
+
+on:
+  push:
+    branches:
+      - "research/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-learning-experiments-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  learning-and-hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check out research branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - name: Install CPU research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install -r requirements-test.txt
+          pip install -r requirements-research.txt
+          pip check
+          python -m playwright install --with-deps chromium
+      - name: Validate source and tests
+        run: |
+          python -m compileall -q agents training research_lab
+          PYTHONPATH=. python -m pytest -q
+      - name: Train five independent DQN runs
+        run: |
+          mkdir -p artifacts/learning_experiments/dqn
+          for seed_index in 0 1 2 3 4; do
+            seed_start=$((10000 + seed_index * 100))
+            python -m training.train_dqn \
+              --episodes 60 --seed-start "$seed_start" --scenario B --num-items 40 \
+              --output "artifacts/learning_experiments/dqn/dqn_seed_${seed_index}.pt"
+          done
+      - name: Select DQN using validation seeds only
+        run: |
+          python -m research_lab.select_learning_checkpoint \
+            --kind dqn \
+            --checkpoints artifacts/learning_experiments/dqn/dqn_seed_0.pt artifacts/learning_experiments/dqn/dqn_seed_1.pt artifacts/learning_experiments/dqn/dqn_seed_2.pt artifacts/learning_experiments/dqn/dqn_seed_3.pt artifacts/learning_experiments/dqn/dqn_seed_4.pt \
+            --scenario B --seed-start 7000 --seeds 20 --items 40 \
+            --output artifacts/learning_experiments/dqn/dqn_selected.pt
+      - name: Train five independent masked PPO runs
+        run: |
+          mkdir -p artifacts/learning_experiments/ppo
+          for seed_index in 0 1 2 3 4; do
+            seed_start=$((20000 + seed_index * 100))
+            python -m training.train_ppo \
+              --episodes 60 --seed-start "$seed_start" --scenario B --num-items 40 \
+              --output "artifacts/learning_experiments/ppo/ppo_seed_${seed_index}.pt"
+          done
+      - name: Select PPO using validation seeds only
+        run: |
+          python -m research_lab.select_learning_checkpoint \
+            --kind ppo \
+            --checkpoints artifacts/learning_experiments/ppo/ppo_seed_0.pt artifacts/learning_experiments/ppo/ppo_seed_1.pt artifacts/learning_experiments/ppo/ppo_seed_2.pt artifacts/learning_experiments/ppo/ppo_seed_3.pt artifacts/learning_experiments/ppo/ppo_seed_4.pt \
+            --scenario B --seed-start 7000 --seeds 20 --items 40 \
+            --output artifacts/learning_experiments/ppo/ppo_selected.pt
+      - name: Collect episode-separated counterfactual labels
+        run: |
+          python -m training.collect_counterfactual_labels \
+            --seeds 10 --items 20 --rollout-depth 6 --scenarios ABC \
+            --start-seed 30000 \
+            --output artifacts/learning_experiments/counterfactual_labels.npz
+      - name: Train learned per-action score model
+        run: |
+          python -m training.train_counterfactual_score_regression \
+            --data artifacts/learning_experiments/counterfactual_labels.npz \
+            --holdout-seeds 2 --model extra --trees 300 --depth 8 \
+            --output artifacts/learning_experiments/counterfactual_score_6.npz
+      - name: Compare all policies on locked test seeds
+        run: |
+          PYTHONPATH=. python -m research_lab.benchmark \
+            --scenarios ABC --seeds 30 --seed-start 8000 --items 40 \
+            --dqn-checkpoint artifacts/learning_experiments/dqn/dqn_selected.pt \
+            --ppo-checkpoint artifacts/learning_experiments/ppo/ppo_selected.pt \
+            --score-model artifacts/learning_experiments/counterfactual_score_6.npz \
+            --top-k 3 --rollout-depth 6 --include-counterfactual \
+            --output-dir artifacts/learning_experiments/final_comparison
+      - name: Upload models, validation reports, labels, and final benchmark
+        uses: actions/upload-artifact@v4
+        with:
+          name: warehouse-learning-hybrid-experiments
+          path: artifacts/learning_experiments/
+          if-no-files-found: error
+          retention-days: 90

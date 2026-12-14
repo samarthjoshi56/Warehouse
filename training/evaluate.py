@@ -11,13 +11,28 @@ from evaluation.reporter import StatisticsReporter
 
 def run_policy(env, policy, seed: int, is_dqn: bool = False):
     obs, _ = env.reset(seed=seed); total_reward = 0.0; done = False
+    terminated = False; truncated = False
     while not done:
-        if not np.asarray(obs["action_mask"]).any():
-            break
-        action = policy.select_action(obs, explore=False) if is_dqn else policy.select_action(obs, obs["action_mask"])
+        action_mask = np.asarray(obs["action_mask"], dtype=bool)
+        if not action_mask.any():
+            if env.current_item is not None:
+                raise RuntimeError(
+                    f"Empty action mask with active item {env.current_item.id}"
+                )
+            obs, reward, terminated, truncated, _ = env.step(0)
+            total_reward += float(reward)
+            done = terminated or truncated
+            continue
+        action = policy.select_action(obs, explore=False) if is_dqn else policy.select_action(obs, action_mask)
         obs, reward, terminated, truncated, _ = env.step(action)
         total_reward += reward; done = terminated or truncated
-    return {"seed": seed, "return": total_reward, **env.get_metrics()}
+    return {
+        "seed": seed,
+        "return": total_reward,
+        "completed": bool(terminated and not truncated),
+        "truncated": bool(truncated),
+        **env.get_metrics(),
+    }
 
 def evaluate(checkpoint: str, scenario: str = "B", seeds=range(200, 230), output="artifacts/test_results.csv"):
     seeds = [int(s) for s in seeds]

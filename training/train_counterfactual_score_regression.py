@@ -20,7 +20,18 @@ def main():
     p.add_argument("--model", choices=["rf", "extra", "histgb"], default="extra")
     a = p.parse_args()
 
-    d = np.load(a.data)
+    d = np.load(a.data, allow_pickle=False)
+    if "metadata" in d:
+        source_metadata = json.loads(str(d["metadata"].item()))
+    else:
+        source_metadata = {"schema_version": 0, "rollout_depth": None, "continuation_policy": None}
+    if source_metadata.get("rollout_depth") is None:
+        raise ValueError(
+            "Label dataset is missing rollout-depth metadata. Re-collect labels "
+            "with the current training.collect_counterfactual_labels script."
+        )
+    if source_metadata.get("primary_score_column", "reshuffles") != "reshuffles":
+        raise ValueError("This trainer expects reshuffle-count labels")
     X = d["states"].astype(np.float32)
     mask = d["action_masks"].astype(bool)
     scores = d["candidate_scores"][:, :, 0].astype(np.float32)
@@ -94,10 +105,24 @@ def main():
     }
     output = Path(a.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_metadata = {
+        "schema_version": 1,
+        "model": a.model,
+        "rollout_depth": source_metadata.get("rollout_depth"),
+        "continuation_policy": source_metadata.get("continuation_policy"),
+        "primary_score_column": source_metadata.get("primary_score_column", "reshuffles"),
+        "source_dataset_metadata": source_metadata,
+        "holdout_seeds_per_scenario": a.holdout_seeds,
+        "training_episode_count": metrics["train_episodes"],
+        "test_episode_count": metrics["test_episodes"],
+    }
     np.savez_compressed(
-        output, models=np.array([models], dtype=object),
-        action_dim=mask.shape[1], input_dim=X.shape[1],
+        output,
+        models=np.array([models], dtype=object),
+        action_dim=mask.shape[1],
+        input_dim=X.shape[1],
         metrics=np.array([metrics], dtype=object),
+        metadata=np.asarray(json.dumps(checkpoint_metadata, sort_keys=True)),
     )
     print(json.dumps(metrics, indent=2))
     print("saved:", output)

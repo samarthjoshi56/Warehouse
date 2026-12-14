@@ -1,6 +1,7 @@
 """Collect action labels from counterfactual rollouts for offline imitation learning."""
 from __future__ import annotations
 import argparse
+import json
 from pathlib import Path
 import numpy as np
 from environment.config import WarehouseConfig
@@ -36,6 +37,26 @@ def main():
             metrics=env.get_metrics()
             print(f"scenario={scenario} seed={seed} decisions={len(agent.records)} reshuffles={metrics.get('reshuffles')} retrieved={metrics.get('retrieved')}",flush=True)
     out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True)
-    np.savez_compressed(out,states=np.asarray(states,dtype=np.float32),action_masks=np.asarray(masks,dtype=np.int8),labels=np.asarray(labels,dtype=np.int64),candidate_scores=np.asarray(candidate_scores,dtype=np.float32),scenario_ids=np.asarray(scenario_ids,dtype=np.int8),seeds=np.asarray(seeds,dtype=np.int64))
+    metadata = {
+        "schema_version": 1,
+        "scenarios": args.scenarios,
+        "seed_start": args.start_seed,
+        "seeds_per_scenario": args.seeds,
+        "items_per_episode": args.items,
+        "rollout_depth": args.rollout_depth,
+        "continuation_policy": "ImprovedGreedy",
+        "score_columns": ["reshuffles", "failed", "unplaced"],
+        "primary_score_column": "reshuffles",
+    }
+    np.savez_compressed(
+        out,
+        states=np.asarray(states, dtype=np.float32),
+        action_masks=np.asarray(masks, dtype=np.int8),
+        labels=np.asarray(labels, dtype=np.int64),
+        candidate_scores=np.asarray(candidate_scores, dtype=np.float32),
+        scenario_ids=np.asarray(scenario_ids, dtype=np.int8),
+        seeds=np.asarray(seeds, dtype=np.int64),
+        metadata=np.asarray(json.dumps(metadata, sort_keys=True)),
+    )
     print(f"Saved {len(labels)} labeled decisions to {out}")
 if __name__=='__main__': main()

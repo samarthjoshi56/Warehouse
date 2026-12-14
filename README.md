@@ -53,7 +53,7 @@ pytest -q
 
 ## Train DQN
 
-Training uses seeds 0–49 by default, as specified in `docs/EXPERIMENTAL_DESIGN.md`.
+Training defaults to seeds 0–49. Define and record separate training, validation, and test seed sets for each new experiment. See `docs/BENCHMARK_PROTOCOL.md`.
 
 ```bash
 python -m training.train_dqn --episodes 50 --seed-start 0 --scenario B --output artifacts/dqn_warehouse.pt
@@ -67,7 +67,59 @@ The command writes a PyTorch checkpoint and per-episode CSV log. Observation V1 
 python -m training.evaluate --checkpoint artifacts/dqn_warehouse.pt --scenario B --output artifacts/test_results.csv
 ```
 
-The default test set is seeds 200–229. The evaluator compares DQN with all five baselines and writes raw and statistical summary CSV files. The primary ranking metric is total reshuffles; report all metrics and confidence intervals. Do not tune on test seeds.
+The legacy evaluator defaults to seeds 200–229. These are historical test seeds and must not be used for tuning or new model selection. Use a new locked test set for each new research cycle. See `docs/BENCHMARK_PROTOCOL.md`.
+
+## Run a paired research benchmark
+
+The research benchmark runs the five heuristic policies on identical scenario and seed combinations. It writes raw episode results, descriptive summaries, paired differences against Improved Greedy, and a run manifest.
+
+```bash
+PYTHONPATH=. python -m research_lab.benchmark \
+  --scenarios ABC \
+  --seeds 30 \
+  --seed-start 5000 \
+  --items 40
+```
+
+Add `--dqn-checkpoint artifacts/dqn_warehouse.pt` to include a trained DQN checkpoint. The runner verifies the checkpoint observation version and records its SHA-256 hash in the manifest. Use `--observation-version 2` for a checkpoint trained with Observation V2; the default is V1. Use `--num-groups` and `--stack-groups 0,1,0,1,...` to benchmark heterogeneous stack compatibility.
+
+Add `--include-counterfactual --rollout-depth 12` to include the cloned-environment counterfactual policy. This can be much slower because it evaluates candidate actions with simulator rollouts.
+
+To compare the learned-score top-k hybrid, first collect labels at the same rollout horizon, train the per-action score model, and then pass its checkpoint to the benchmark:
+
+```bash
+python training/collect_counterfactual_labels.py --seeds 30 --items 40 --rollout-depth 12 --scenarios ABC --start-seed 6000 --output artifacts/counterfactual_labels_12.npz
+python training/train_counterfactual_score_regression.py --data artifacts/counterfactual_labels_12.npz --holdout-seeds 5 --model extra --output artifacts/counterfactual_score_12.npz
+PYTHONPATH=. python -m research_lab.benchmark --scenarios ABC --seeds 30 --seed-start 5000 --items 40 --score-model artifacts/counterfactual_score_12.npz --top-k 3 --rollout-depth 12
+```
+
+The score model checkpoint records the training rollout horizon. The hybrid rejects a different inference horizon. If any legal action has no valid model, it falls back to evaluating all legal actions rather than silently excluding that action. Install `requirements-research.txt` before collecting or training score models.
+
+Results are written under `artifacts/research_runs/<run-id>/`. Each run includes raw episode results, descriptive summaries, paired differences, a machine-readable manifest, and `paired_tests.csv` with two-sided Wilcoxon tests and Bonferroni-corrected p-values for reshuffles. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
+
+## Six-stage learning and hybrid experiment
+
+The reproducible learning workflow is defined in `.github/workflows/research-learning-experiments.yml`. It runs five independent DQN training seeds and five independent masked-PPO training seeds, selects one checkpoint per algorithm using validation seeds only, collects episode-separated counterfactual labels, trains a learned per-action score model, and compares all methods on a locked test set.
+
+Masked PPO is implemented in `agents/ppo.py` and trained with `python -m training.train_ppo`. The action mask is applied to the categorical policy distribution. The workflow trains on Scenario B and uses separate validation and test seed ranges. The final comparison includes the five heuristic baselines, selected DQN, selected PPO, full counterfactual rollout, and learned-score top-k rollout.
+
+Run the learning workflow from GitHub Actions or let a push to the research branch trigger it. It can take several hours. Model checkpoints, labels, validation reports, and raw comparison results are stored as workflow artifacts and are not committed to Git.
+
+The six stages are:
+1. Train five independent DQN checkpoints.
+2. Select DQN using validation episodes, then evaluate it on locked test seeds.
+3. Collect counterfactual labels by complete episode and train a score model with episode-level holdout.
+4. Evaluate the learned-score top-k hybrid at the same rollout horizon used to create its labels.
+5. Train and validate five independent action-masked PPO checkpoints.
+6. Compare all policies on the same locked test episodes, with paired confidence intervals and corrected significance tests.
+
+See `docs/LEARNING_EXPERIMENT_PLAN.md` for seed allocation, selection rules, and interpretation limits.
+
+## Algorithm Arena
+
+The Gradio app includes an Algorithm Arena section. It runs two selected policies on the same scenario, warehouse dimensions, and episode seed. It returns a metric-difference table and a standalone HTML report with both 3D recordings side by side. Each recording has independent playback controls.
+
+The comparison uses the same initial instance. It does not claim that the two policies make identical decisions or consume identical compute.
 
 ## Scenarios
 
@@ -78,6 +130,19 @@ The default test set is seeds 200–229. The evaluator compares DQN with all fiv
 ## Hugging Face Spaces
 
 Set the Space SDK to **Gradio** and use `app.py` as the entry point. Upload a trained checkpoint to `artifacts/dqn_warehouse.pt` to enable the DQN option. Without a checkpoint, the demo runs the heuristic baselines only.
+
+## Research program
+
+The current research plan and benchmark rules are maintained separately from the simulator implementation:
+
+- [Research program and hypotheses](docs/RESEARCH_PROGRAM.md)
+- [Benchmark and statistical protocol](docs/BENCHMARK_PROTOCOL.md)
+- [Prioritized research backlog](docs/RESEARCH_BACKLOG.md)
+- [Autonomous research agent architecture](docs/RESEARCH_AGENT_ARCHITECTURE.md)
+- [Curated literature map](docs/RESEARCH_LITERATURE_MAP.md)
+- [Runtime and reproducibility audit](docs/RESEARCH_REPRODUCIBILITY_AUDIT.md)
+
+The research branch is based on `feature/3d-warehouse-simulation`. These documents do not change simulator behavior.
 
 ## Experimental research extensions
 
