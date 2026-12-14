@@ -23,6 +23,7 @@ jobs:
           pip install -r requirements.txt
           pip install -r requirements-test.txt
           pip check
+          python -m playwright install --with-deps chromium
       - name: Compile source
         run: python -m compileall -q .
       - name: Run complete test suite
