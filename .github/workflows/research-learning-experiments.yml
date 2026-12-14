@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: research-learning-experiments-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   learning-and-hybrid:
     runs-on: ubuntu-latest
