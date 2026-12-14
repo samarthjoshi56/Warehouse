@@ -95,6 +95,12 @@ The score model checkpoint records the training rollout horizon. The hybrid reje
 
 Results are written under `artifacts/research_runs/<run-id>/`. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
 
+## Algorithm Arena
+
+The Gradio app includes an Algorithm Arena section. It runs two selected policies on the same scenario, warehouse dimensions, and episode seed. It returns a metric-difference table and a standalone HTML report with both 3D recordings side by side. Each recording has independent playback controls.
+
+The comparison uses the same initial instance. It does not claim that the two policies make identical decisions or consume identical compute.
+
 ## Scenarios
 
 - `A`: no expected retrieval-time information (POMDP setting).
