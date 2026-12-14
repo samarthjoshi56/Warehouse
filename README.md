@@ -81,7 +81,7 @@ PYTHONPATH=. python -m research_lab.benchmark \
   --items 40
 ```
 
-Add `--dqn-checkpoint artifacts/dqn_warehouse.pt` to include a trained DQN checkpoint. The runner verifies the checkpoint observation version and records its SHA-256 hash in the manifest.
+Add `--dqn-checkpoint artifacts/dqn_warehouse.pt` to include a trained DQN checkpoint. The runner verifies the checkpoint observation version and records its SHA-256 hash in the manifest. Use `--observation-version 2` for a checkpoint trained with Observation V2; the default is V1.
 
 Add `--include-counterfactual --rollout-depth 12` to include the cloned-environment counterfactual policy. This can be much slower because it evaluates candidate actions with simulator rollouts.
 
