@@ -21,6 +21,7 @@ from baselines.strategies import (
 from environment.config import WarehouseConfig
 from environment.warehouse import WarehouseEnv
 from visualization.renderer_3d import render_recording_html, render_viewer_shell
+from visualization.comparison import render_comparison_html
 
 CHECKPOINT = Path("artifacts/dqn_warehouse.pt")
 BASELINE_NAMES = [
@@ -359,6 +360,85 @@ def run_demo(policy_name: str, scenario: str, num_items: int, seed: int):
     return state, metrics, playback_path
 
 
+def run_algorithm_comparison(
+    policy_a: str,
+    policy_b: str,
+    scenario: str,
+    num_items: int,
+    seed: int,
+    num_stacks: int,
+    stack_height: int,
+    temp_capacity: int,
+):
+    """Run two policies on the same instance and create a side-by-side replay."""
+    def collect(policy_name: str):
+        latest = None
+        for latest in run_demo_live(
+            policy_name,
+            scenario,
+            int(num_items),
+            int(seed),
+            int(num_stacks),
+            int(stack_height),
+            int(temp_capacity),
+        ):
+            pass
+        if latest is None:
+            raise RuntimeError(f"{policy_name} produced no episode recording")
+        _state, metrics, recording_json, _dashboard = latest
+        return json.loads(recording_json), metrics
+
+    recording_a, metrics_a = collect(policy_a)
+    recording_b, metrics_b = collect(policy_b)
+
+    metric_keys = (
+        ("Reshuffles", "reshuffles"),
+        ("Items retrieved", "retrieved"),
+        ("Failed items", "failed"),
+        ("Unplaced items", "unplaced"),
+        ("Retrieval delay", "total_retrieval_delay"),
+        ("Episode return", "episode_return"),
+        ("Agent decisions", "agent_decisions"),
+    )
+    lines = [
+        f"## Comparison: {policy_a} vs {policy_b}",
+        "",
+        f"Scenario **{scenario}**, items **{int(num_items)}**, seed **{int(seed)}**, "
+        f"stacks **{int(num_stacks)}**, capacity **{int(stack_height)}**, "
+        f"temporary capacity **{int(temp_capacity)}**.",
+        "",
+        "| Metric | " + policy_a + " | " + policy_b + " | B − A |",
+        "|---|---:|---:|---:|",
+    ]
+    for label, key in metric_keys:
+        value_a = metrics_a.get(key, "—")
+        value_b = metrics_b.get(key, "—")
+        try:
+            delta = float(value_b) - float(value_a)
+            delta_text = f"{delta:.3f}"
+        except (TypeError, ValueError):
+            delta_text = "—"
+        lines.append(f"| {label} | {value_a} | {value_b} | {delta_text} |")
+
+    comparison_html = render_comparison_html(
+        recording_a,
+        recording_b,
+        label_a=policy_a,
+        label_b=policy_b,
+    )
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        suffix=".html",
+        prefix="warehouse_algorithm_arena_",
+        delete=False,
+        encoding="utf-8",
+    ) as report_file:
+        report_file.write(comparison_html)
+        report_path = report_file.name
+
+    return "\n".join(lines), report_path
+
+
 with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
     gr.Markdown("# Smart Warehouse RL Control Center")
     gr.Markdown(
@@ -419,6 +499,45 @@ with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
         "**Status note:** DQN inference is available only when a trained checkpoint exists. "
         "The DQN training pipeline is separate from episode execution. Scenario A/B are "
         "partially observable. Scenario C uses finite schedule lookahead."
+    )
+
+    gr.Markdown("---")
+    gr.Markdown("## Algorithm Arena")
+    gr.Markdown(
+        "Run two policies on the same warehouse configuration and episode seed. "
+        "The generated HTML report places both 3D recordings side by side."
+    )
+    with gr.Row():
+        compare_policy_a = gr.Dropdown(
+            POLICY_NAMES, value="Improved Greedy", label="Policy A"
+        )
+        compare_policy_b = gr.Dropdown(
+            POLICY_NAMES, value="Random", label="Policy B"
+        )
+        compare_scenario = gr.Dropdown(["A", "B", "C"], value="B", label="Scenario")
+    with gr.Row():
+        compare_items = gr.Slider(10, 100, value=40, step=5, label="Items")
+        compare_seed = gr.Number(value=5000, precision=0, label="Shared episode seed")
+    with gr.Row():
+        compare_stacks = gr.Slider(4, 16, value=10, step=1, label="Stacks")
+        compare_height = gr.Slider(3, 8, value=5, step=1, label="Stack capacity")
+        compare_temp = gr.Slider(0, 20, value=10, step=1, label="Temporary capacity")
+    compare_button = gr.Button("Compare policies", variant="primary")
+    comparison_report = gr.Markdown(label="Policy comparison")
+    comparison_file = gr.File(label="Side-by-side 3D comparison report")
+    compare_button.click(
+        run_algorithm_comparison,
+        inputs=[
+            compare_policy_a,
+            compare_policy_b,
+            compare_scenario,
+            compare_items,
+            compare_seed,
+            compare_stacks,
+            compare_height,
+            compare_temp,
+        ],
+        outputs=[comparison_report, comparison_file],
     )
 
 if __name__ == "__main__":
