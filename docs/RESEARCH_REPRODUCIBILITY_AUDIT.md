@@ -4,7 +4,7 @@
 
 ## 1. Runtime version drift
 
-The current feature-branch files inspected in this audit report report:
+The current feature-branch files inspected in this audit report:
 
 | Source | Python | NumPy | PyTorch | Gradio | SciPy |
 |---|---:|---:|---:|---:|---:|
