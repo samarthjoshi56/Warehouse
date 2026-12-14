@@ -160,7 +160,37 @@
 - Relevance: Covers literature review, hypothesis generation, experiment design and execution, reporting, benchmarks, and reliability risks.
 - Status: Published survey. Use its verification and provenance themes when building our research agents.
 
-## F. How to use this literature
+## F. Graph learning and reinforcement learning for combinatorial optimisation
+
+### 23. Graph Learning for Combinatorial Optimization: A Survey of State-of-the-Art (2021)
+- Journal: Data Science and Engineering, 6, 119–141.
+- DOI: https://doi.org/10.1007/s41019-021-00155-3
+- Coverage: Graph learning methods for combinatorial optimisation, including one-shot prediction and autoregressive construction with search heuristics.
+- Relevance: Helps choose between direct graph policies and graph-guided search.
+- Fit: Methodological foundation; not warehouse-specific.
+
+### 24. Reinforcement Learning for Combinatorial Optimization: A Survey (2021)
+- Journal: Computers & Operations Research, 134, 105400.
+- DOI: https://doi.org/10.1016/j.cor.2021.105400
+- Coverage: Policy-based and value-based RL, graph representations, and comparisons with classical heuristics.
+- Relevance: Explains why fair benchmark design is difficult when studies use different problem instances and assumptions.
+- Fit: High for methodology and experimental design.
+
+### 25. Learning to Branch in Combinatorial Optimization With Graph Pointer Networks (2024)
+- Journal: IEEE/CAA Journal of Automatica Sinica, 11(1), 157–169.
+- DOI: https://doi.org/10.1109/JAS.2023.124113
+- Method: Graph neural network encodes graph features; a pointer mechanism combines global and historical features to select branch variables.
+- Relevance: Supports a future graph-based action-ranking or learned branch-selection policy, especially after we build an exact search solver.
+- Fit: Methodological, not a direct warehouse policy.
+
+### 26. Exact Combinatorial Optimization with Graph Convolutional Neural Networks (NeurIPS 2019)
+- Conference paper: Advances in Neural Information Processing Systems 32.
+- Paper: https://proceedings.neurips.cc/paper/2019/hash/d14c2267d848abeb81fd590f371d39bd-Abstract.html
+- Method: Learns variable-selection policies for branch-and-bound from the variable-constraint bipartite graph of a MILP.
+- Relevance: A strong precedent for using GNNs to accelerate exact optimisation rather than replacing the solver.
+- Fit: Future exact-solver extension.
+
+## G. How to use this literature
 
 For each paper, the literature registry should eventually record:
 
@@ -179,7 +209,7 @@ For each paper, the literature registry should eventually record:
 
 Do not copy a reported percentage or ranking into our project results. Paper results and our reproduced results must remain separate.
 
-## G. Highest-value reading order
+## H. Highest-value reading order
 
 1. Lersteau & Shen (2022): method taxonomy.
 2. Tanaka et al. (2024): exact relocation objective and small-instance references.
@@ -189,6 +219,8 @@ Do not copy a reported percentage or ranking into our project results. Paper res
 6. Tang et al. (2024): prediction-assisted DRL.
 7. Zhou et al. (2026): broad CRP review.
 8. The 2022 dynamic storage assignment study: evidence from a real warehouse.
-9. The two 2026 autonomous-research surveys: verification and provenance.
-10. Warehouse digital-twin and energy optimisation papers: future system architecture.
-11. Joint AGV/storage papers and Lifelong MAPF: only when the simulator gains mobile robots and paths.
+9. The graph-learning and RL-for-combinatorial-optimisation surveys: representation and fair comparisons.
+10. Learning to Branch and Exact Combinatorial Optimization with GCNs: future learned search guidance.
+11. The two 2026 autonomous-research surveys: verification and provenance.
+12. Warehouse digital-twin and energy optimisation papers: future system architecture.
+13. Joint AGV/storage papers and Lifelong MAPF: only when the simulator gains mobile robots and paths.
