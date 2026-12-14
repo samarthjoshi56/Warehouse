@@ -95,7 +95,7 @@ PYTHONPATH=. python -m research_lab.benchmark --scenarios ABC --seeds 30 --seed-
 
 The score model checkpoint records the training rollout horizon. The hybrid rejects a different inference horizon. If any legal action has no valid model, it falls back to evaluating all legal actions rather than silently excluding that action. Install `requirements-research.txt` before collecting or training score models.
 
-Results are written under `artifacts/research_runs/<run-id>/`. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
+Results are written under `artifacts/research_runs/<run-id>/`. Each run includes raw episode results, descriptive summaries, paired differences, a machine-readable manifest, and `paired_tests.csv` with two-sided Wilcoxon tests and Bonferroni-corrected p-values for reshuffles. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
 
 ## Algorithm Arena
 
