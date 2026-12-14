@@ -523,7 +523,7 @@ with gr.Blocks(title="Smart Warehouse RL Control Center") as demo:
         compare_height = gr.Slider(3, 8, value=5, step=1, label="Stack capacity")
         compare_temp = gr.Slider(0, 20, value=10, step=1, label="Temporary capacity")
     compare_button = gr.Button("Compare policies", variant="primary")
-    comparison_report = gr.Markdown(label="Policy comparison")
+    comparison_report = gr.Markdown()
     comparison_file = gr.File(label="Side-by-side 3D comparison report")
     compare_button.click(
         run_algorithm_comparison,
