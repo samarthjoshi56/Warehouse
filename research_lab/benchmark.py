@@ -1,0 +1,331 @@
+"""Run reproducible paired-seed benchmarks for warehouse placement policies."""
+from __future__ import annotations
+
+import argparse
+import csv
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import statistics
+import time
+import uuid
+
+import numpy as np
+
+from agents.counterfactual import CounterfactualGreedy
+from baselines.strategies import (
+    EarliestRetrievalFirst,
+    FirstFit,
+    GreedyMinHeight,
+    ImprovedGreedy,
+    RandomPlacement,
+)
+from environment.config import WarehouseConfig
+from environment.warehouse import WarehouseEnv
+from research_lab.manifest import build_manifest, write_manifest
+
+
+BASELINE_POLICIES = (
+    "Random",
+    "First Fit",
+    "Greedy Min Height",
+    "Earliest Retrieval First",
+    "Improved Greedy",
+)
+METRICS = (
+    "reshuffles",
+    "reshuffles_per_retrieved_item",
+    "retrieved",
+    "failed",
+    "unplaced",
+    "total_retrieval_delay",
+    "episode_return",
+    "episode_wall_seconds",
+    "decision_latency_mean_ms",
+    "decision_latency_p95_ms",
+)
+
+
+def make_policy(name: str, seed: int, rollout_depth: int):
+    if name == "Random":
+        return RandomPlacement(seed)
+    if name == "First Fit":
+        return FirstFit()
+    if name == "Greedy Min Height":
+        return GreedyMinHeight()
+    if name == "Earliest Retrieval First":
+        return EarliestRetrievalFirst()
+    if name == "Improved Greedy":
+        return ImprovedGreedy()
+    if name == "Counterfactual":
+        return CounterfactualGreedy(rollout_placements=rollout_depth)
+    raise ValueError(f"Unknown policy: {name}")
+
+
+def run_episode(
+    policy_name: str,
+    config: WarehouseConfig,
+    seed: int,
+    *,
+    rollout_depth: int = 12,
+) -> dict:
+    """Run one complete episode and record decision and episode latency."""
+    env = WarehouseEnv(config)
+    observation, reset_info = env.reset(seed=int(seed))
+    policy = make_policy(policy_name, int(seed), rollout_depth)
+    terminated = bool(reset_info.get("terminated", False))
+    truncated = False
+    total_reward = 0.0
+    decisions = 0
+    decision_latencies_ms: list[float] = []
+    episode_started = time.perf_counter()
+
+    while not (terminated or truncated):
+        mask = np.asarray(observation["action_mask"], dtype=bool)
+        if not mask.any():
+            # The simulator should only expose an empty mask when it has no
+            # placement decision. A live incoming item with no legal action
+            # is an integrity failure, not a reason to silently stop.
+            if env.current_item is not None:
+                raise RuntimeError(
+                    f"Empty action mask with active item {env.current_item.id}"
+                )
+            observation, reward, terminated, truncated, _ = env.step(0)
+            total_reward += float(reward)
+            continue
+
+        decision_started = time.perf_counter()
+        if policy_name == "Counterfactual":
+            action = policy.select_action(observation, mask, env=env)
+        else:
+            action = policy.select_action(observation, mask)
+        decision_latencies_ms.append((time.perf_counter() - decision_started) * 1000.0)
+
+        observation, reward, terminated, truncated, _ = env.step(int(action))
+        total_reward += float(reward)
+        decisions += 1
+
+    wall_seconds = time.perf_counter() - episode_started
+    metrics = env.get_metrics()
+    latency_array = np.asarray(decision_latencies_ms, dtype=np.float64)
+    return {
+        "policy": policy_name,
+        "scenario": config.scenario,
+        "seed": int(seed),
+        "num_items": config.num_items,
+        "num_stacks": config.num_stacks,
+        "stack_height": config.stack_height,
+        "temp_capacity": config.temp_capacity,
+        "completed": bool(terminated and not truncated),
+        "truncated": bool(truncated),
+        "decisions": decisions,
+        "episode_return": float(total_reward),
+        "episode_wall_seconds": float(wall_seconds),
+        "decision_latency_mean_ms": float(latency_array.mean()) if latency_array.size else 0.0,
+        "decision_latency_p95_ms": float(np.percentile(latency_array, 95)) if latency_array.size else 0.0,
+        **metrics,
+    }
+
+
+def bootstrap_mean_ci(values, *, seed: int, samples: int = 10000) -> tuple[float, float]:
+    """Percentile bootstrap interval for a sample mean."""
+    array = np.asarray(values, dtype=np.float64)
+    if array.size == 0:
+        raise ValueError("Cannot bootstrap an empty sample")
+    if array.size == 1:
+        value = float(array[0])
+        return value, value
+    rng = np.random.default_rng(seed)
+    indices = rng.integers(0, array.size, size=(samples, array.size))
+    means = array[indices].mean(axis=1)
+    low, high = np.percentile(means, [2.5, 97.5])
+    return float(low), float(high)
+
+
+def summarize(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Build descriptive summaries and paired deltas against Improved Greedy."""
+    grouped: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        grouped.setdefault((row["scenario"], row["policy"]), []).append(row)
+
+    summary: list[dict] = []
+    for (scenario, policy), group in sorted(grouped.items()):
+        for metric_index, metric in enumerate(METRICS):
+            values = [float(row.get(metric, 0.0) or 0.0) for row in group]
+            low, high = bootstrap_mean_ci(
+                values,
+                seed=20261215 + metric_index + sum(ord(ch) for ch in scenario + policy),
+            )
+            summary.append({
+                "scenario": scenario,
+                "policy": policy,
+                "metric": metric,
+                "episodes": len(values),
+                "mean": float(statistics.fmean(values)),
+                "std": float(statistics.stdev(values)) if len(values) > 1 else 0.0,
+                "median": float(statistics.median(values)),
+                "ci95_mean_low": low,
+                "ci95_mean_high": high,
+            })
+
+    by_key = {(row["scenario"], row["policy"], int(row["seed"])): row for row in rows}
+    paired: list[dict] = []
+    scenarios = sorted({row["scenario"] for row in rows})
+    policies = sorted({row["policy"] for row in rows if row["policy"] != "Improved Greedy"})
+    for scenario in scenarios:
+        for policy in policies:
+            common_seeds = sorted(
+                seed for (sc, name, seed) in by_key
+                if sc == scenario
+                and name == policy
+                and (scenario, "Improved Greedy", seed) in by_key
+            )
+            for metric_index, metric in enumerate(METRICS):
+                differences = [
+                    float(by_key[(scenario, policy, seed)].get(metric, 0.0) or 0.0)
+                    - float(by_key[(scenario, "Improved Greedy", seed)].get(metric, 0.0) or 0.0)
+                    for seed in common_seeds
+                ]
+                if not differences:
+                    continue
+                low, high = bootstrap_mean_ci(
+                    differences,
+                    seed=20261215 + metric_index + sum(ord(ch) for ch in scenario + policy),
+                )
+                paired.append({
+                    "scenario": scenario,
+                    "policy": policy,
+                    "reference": "Improved Greedy",
+                    "metric": metric,
+                    "paired_episodes": len(differences),
+                    "mean_difference": float(statistics.fmean(differences)),
+                    "ci95_difference_low": low,
+                    "ci95_difference_high": high,
+                })
+    return summary, paired
+
+
+def write_csv(path: Path, rows: list[dict]) -> None:
+    if not rows:
+        raise ValueError(f"No rows to write: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def run_benchmark(args: argparse.Namespace) -> Path:
+    if args.seeds < 1 or args.items < 1 or args.rollout_depth < 1:
+        raise ValueError("seeds, items, and rollout depth must be positive")
+    scenarios = list(dict.fromkeys(args.scenarios.upper()))
+    if not scenarios or any(scenario not in {"A", "B", "C"} for scenario in scenarios):
+        raise ValueError("scenarios must contain one or more of A, B, or C")
+
+    policies = list(BASELINE_POLICIES)
+    if args.include_counterfactual:
+        policies.append("Counterfactual")
+
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+    run_dir = Path(args.output_dir) / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    seeds = list(range(args.seed_start, args.seed_start + args.seeds))
+    config_data = {
+        "scenarios": scenarios,
+        "seeds": seeds,
+        "items": args.items,
+        "num_stacks": args.stacks,
+        "stack_height": args.stack_height,
+        "temp_capacity": args.temp_capacity,
+        "policies": policies,
+        "include_counterfactual": args.include_counterfactual,
+        "rollout_depth": args.rollout_depth,
+        "paired_reference": "Improved Greedy",
+        "bootstrap_samples": 10000,
+    }
+    manifest = build_manifest(run_id, config_data)
+    manifest_path = run_dir / "manifest.json"
+    write_manifest(manifest_path, manifest)
+
+    rows: list[dict] = []
+    try:
+        for scenario in scenarios:
+            config = WarehouseConfig(
+                num_items=args.items,
+                num_stacks=args.stacks,
+                stack_height=args.stack_height,
+                temp_capacity=args.temp_capacity,
+                scenario=scenario,
+            )
+            for seed in seeds:
+                for policy_name in policies:
+                    result = run_episode(
+                        policy_name,
+                        config,
+                        seed,
+                        rollout_depth=args.rollout_depth,
+                    )
+                    if not result["completed"]:
+                        raise RuntimeError(
+                            f"Incomplete episode: scenario={scenario}, seed={seed}, "
+                            f"policy={policy_name}, truncated={result['truncated']}"
+                        )
+                    rows.append(result)
+
+        summary, paired = summarize(rows)
+        raw_path = run_dir / "episode_results.csv"
+        summary_path = run_dir / "summary.csv"
+        paired_path = run_dir / "paired_differences.csv"
+        write_csv(raw_path, rows)
+        write_csv(summary_path, summary)
+        write_csv(paired_path, paired)
+
+        manifest["status"] = "completed"
+        manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+        manifest["artifacts"] = {
+            "episode_results": str(raw_path),
+            "summary": str(summary_path),
+            "paired_differences": str(paired_path),
+        }
+        write_manifest(manifest_path, manifest)
+        print(json.dumps({
+            "run_id": run_id,
+            "run_directory": str(run_dir),
+            "episode_rows": len(rows),
+            "summary_rows": len(summary),
+            "paired_rows": len(paired),
+            "manifest": str(manifest_path),
+        }, indent=2))
+        return run_dir
+    except Exception as error:
+        manifest["status"] = "failed"
+        manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+        manifest["error"] = f"{type(error).__name__}: {error}"
+        if rows:
+            write_csv(run_dir / "partial_episode_results.csv", rows)
+        write_manifest(manifest_path, manifest)
+        raise
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenarios", default="ABC", help="Scenario letters, for example ABC or B")
+    parser.add_argument("--seeds", type=int, default=30, help="Number of paired environment seeds")
+    parser.add_argument("--seed-start", type=int, default=5000)
+    parser.add_argument("--items", type=int, default=40)
+    parser.add_argument("--stacks", type=int, default=10)
+    parser.add_argument("--stack-height", type=int, default=5)
+    parser.add_argument("--temp-capacity", type=int, default=10)
+    parser.add_argument("--include-counterfactual", action="store_true")
+    parser.add_argument("--rollout-depth", type=int, default=12)
+    parser.add_argument("--output-dir", default="artifacts/research_runs")
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    run_benchmark(args)
+
+
+if __name__ == "__main__":
+    main()
