@@ -94,6 +94,7 @@ def build_manifest(
         "run_id": run_id,
         "created_at_utc": utc_now(),
         "completed_at_utc": None,
+        "total_wall_seconds": None,
         "status": "running",
         "git_commit": current_git_commit(cwd),
         "git_worktree_dirty": git_worktree_dirty(cwd),
