@@ -187,7 +187,7 @@ def test_summary_computes_paired_differences_against_improved_greedy():
         if row["policy"] == "Random" and row["metric"] == "reshuffles"
     )
 
-    assert len(summary) == 2 * 10
+    assert len(summary) == 2 * 12
     assert reshuffle_delta["paired_episodes"] == 1
     assert reshuffle_delta["mean_difference"] == 2.0
     assert reshuffle_delta["ci95_difference_low"] == 2.0
