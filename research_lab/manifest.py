@@ -76,6 +76,7 @@ def build_manifest(
         "git_commit": current_git_commit(cwd),
         "python_version": sys.version,
         "platform": platform.platform(),
+        "cpu": platform.processor(),
         "packages": installed_versions(),
         "command": command or sys.argv,
         "config": config_copy,
