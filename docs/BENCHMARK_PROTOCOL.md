@@ -99,7 +99,7 @@ For every policy and scenario, report:
 - Paired per-seed differences against Improved Greedy.
 - A paired test selected before examining results.
 
-Use paired bootstrap confidence intervals for mean paired differences. A paired Wilcoxon signed-rank test can be included when its assumptions and handling of ties/zero differences are documented. Correct for multiple comparisons when several policies are tested against the same reference.
+Use paired bootstrap confidence intervals for mean paired differences. The primary inferential test is a two-sided Wilcoxon signed-rank test on per-seed reshuffle differences. Exclude zero differences using the Wilcox zero method. Apply Bonferroni correction across all non-reference policy comparisons within each scenario. If every paired difference is zero, report p=1.0. Report both raw and adjusted p-values. Do not change the test or correction after inspecting test results.
 
 Report effect size and interval, not only a p-value. A statistically detectable change can still be operationally negligible.
 
