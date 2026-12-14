@@ -44,6 +44,8 @@ METRICS = (
     "episode_wall_seconds",
     "decision_latency_mean_ms",
     "decision_latency_p95_ms",
+    "rollout_evaluations",
+    "hybrid_fallback_decisions",
 )
 
 
@@ -103,6 +105,8 @@ def run_episode(
     total_reward = 0.0
     decisions = 0
     decision_latencies_ms: list[float] = []
+    rollout_evaluations = 0
+    hybrid_fallback_decisions = 0
     episode_started = time.perf_counter()
 
     while not (terminated or truncated):
@@ -120,8 +124,15 @@ def run_episode(
             continue
 
         decision_started = time.perf_counter()
-        if policy_name in {"Counterfactual", "Hybrid Score Top-K"}:
+        if policy_name == "Counterfactual":
+            rollout_evaluations += int(mask.sum())
             action = policy.select_action(observation, mask, env=env)
+        elif policy_name == "Hybrid Score Top-K":
+            previous_evaluations = policy.evaluations
+            action = policy.select_action(observation, mask, env=env)
+            rollout_evaluations += policy.evaluations - previous_evaluations
+            if policy.last_fallback_reason is not None:
+                hybrid_fallback_decisions += 1
         elif policy_name == "Trained DQN":
             action = policy.select_action(observation, explore=False)
         else:
@@ -150,6 +161,8 @@ def run_episode(
         "episode_wall_seconds": float(wall_seconds),
         "decision_latency_mean_ms": float(latency_array.mean()) if latency_array.size else 0.0,
         "decision_latency_p95_ms": float(np.percentile(latency_array, 95)) if latency_array.size else 0.0,
+        "rollout_evaluations": int(rollout_evaluations),
+        "hybrid_fallback_decisions": int(hybrid_fallback_decisions),
         **metrics,
     }
 
