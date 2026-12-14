@@ -97,3 +97,25 @@ def test_hybrid_policy_rejects_rollout_horizon_mismatch():
             rollout_placements=12,
             training_metadata={"rollout_depth": 1000},
         )
+
+
+def test_comparison_html_embeds_two_valid_recordings():
+    from visualization.comparison import render_comparison_html
+
+    recording = {
+        "snapshots": [{"sim_time": 0, "stacks": [], "temp_storage": []}],
+        "events": [],
+    }
+    document = render_comparison_html(
+        recording,
+        recording,
+        label_a="Improved Greedy",
+        label_b="DQN",
+    )
+
+    assert "Warehouse Algorithm Arena" in document
+    assert 'id="policy-a"' in document
+    assert 'id="policy-b"' in document
+    assert "Improved Greedy" in document
+    assert "DQN" in document
+    assert "warehouse-recording" in document
