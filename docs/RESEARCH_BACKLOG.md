@@ -48,7 +48,9 @@ Required changes:
 - Record model fit and inference latency.
 
 ### R1.2 Learned-score top-k rollout
-**Status:** Proposed; highest-value new experiment.
+**Status:** Implemented in the research branch; CI and benchmark evidence pending.
+
+Implementation: `agents/hybrid_counterfactual.py` provides `HybridScoreRollout`. The benchmark runner accepts `--score-model` and `--top-k`. The label collector and score-regression trainer now persist the rollout horizon and source metadata. The policy rejects horizon mismatches and falls back to full legal-action rollout if any legal action lacks a valid model.
 
 Pipeline:
 1. Score every legal action with the learned per-action cost model.
