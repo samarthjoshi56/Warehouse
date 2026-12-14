@@ -70,6 +70,8 @@ class HybridScoreRollout:
             metadata_value = data["metadata"]
             metadata_text = str(metadata_value.item() if metadata_value.ndim else metadata_value)
             metadata = json.loads(metadata_text)
+            if metadata.get("rollout_depth") is None:
+                raise ValueError("Score-model checkpoint has no rollout-depth metadata")
             expected_input_dim = int(data["input_dim"])
             expected_action_dim = int(data["action_dim"])
 
