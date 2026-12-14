@@ -35,7 +35,7 @@ jobs:
           PYTHONPATH=. python -m research_lab.benchmark \
             --scenarios ABC \
             --seeds 30 \
-            --seed-start 5000 \
+            --seed-start 6000 \
             --items 40 \
             --output-dir artifacts/research_runs
       - name: Upload raw results and run manifest
