@@ -41,8 +41,19 @@ def train(episodes: int = 50, seed_start: int = 0, scenario: str = "B",
         obs, _ = env.reset(seed=seed_start + episode)
         state = flatten_observation(obs); total_reward = 0.0; losses = []; done = False
         while not done:
-            if not np.asarray(obs["action_mask"], dtype=bool).any():
-                break
+            action_mask = np.asarray(obs["action_mask"], dtype=bool)
+            if not action_mask.any():
+                if env.current_item is not None:
+                    raise RuntimeError(
+                        f"Empty action mask with active item {env.current_item.id}"
+                    )
+                next_obs, reward, terminated, truncated, _ = env.step(0)
+                total_reward += float(reward)
+                state = flatten_observation(next_obs)
+                obs = next_obs
+                done = terminated or truncated
+                continue
+
             action = agent.select_action(obs, explore=True)
             next_obs, reward, terminated, truncated, _ = env.step(action)
             next_state = flatten_observation(next_obs)
