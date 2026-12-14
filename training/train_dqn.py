@@ -49,7 +49,14 @@ def train(episodes: int = 50, seed_start: int = 0, scenario: str = "B",
                     )
                 next_obs, reward, terminated, truncated, _ = env.step(0)
                 total_reward += float(reward)
-                state = flatten_observation(next_obs)
+                next_state = flatten_observation(next_obs)
+                replay.extend_last_transition(
+                    reward,
+                    next_state,
+                    np.asarray(next_obs["action_mask"], dtype=bool),
+                    terminated or truncated,
+                )
+                state = next_state
                 obs = next_obs
                 done = terminated or truncated
                 continue
