@@ -1,9 +1,6 @@
 name: Warehouse research branch validation
 
 on:
-  push:
-    branches:
-      - "research/**"
   workflow_dispatch:
 
 concurrency:
