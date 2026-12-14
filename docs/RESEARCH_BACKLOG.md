@@ -133,6 +133,19 @@ Candidate graph:
 
 Compare a simple graph encoder with the current MLP only after the benchmark shows that larger or variable-size layouts expose a real limitation.
 
+### R2.4 Graph-guided search and learned branching
+**Status:** Proposed; depends on R3.1.
+
+After an exact small-instance solver exists, investigate graph-based branching and candidate ranking. The target is not only a GNN policy that chooses a stack. It is also a model that helps a search solver decide which candidate or branch to explore first.
+
+Candidate approaches:
+- Heterogeneous graph encoder for items, stacks, slots, and blocker relations.
+- Graph pointer network to rank legal placement actions.
+- Bipartite variable-constraint graph if the exact formulation is MILP.
+- GNN-guided branch ordering with the exact solver retaining correctness.
+
+Compare against the current per-action MLP cost model and hand-designed search ordering. Measure node expansions, bound quality, solve time, and final solution cost. A learned brancher must never prune a branch unless the exact solver's valid pruning rule permits it.
+
 ## P3 — Exact optimisation and theoretical references
 
 ### R3.1 Exact small-instance solver
