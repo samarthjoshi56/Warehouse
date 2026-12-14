@@ -26,3 +26,74 @@ def test_improved_greedy_benchmark_episode_completes():
     assert result["unplaced"] == 0
     assert result["reshuffles"] >= 0
     assert result["episode_wall_seconds"] >= 0
+
+
+class ConstantScoreModel:
+    def __init__(self, value):
+        self.value = float(value)
+
+    def predict(self, features):
+        import numpy as np
+        return np.full(features.shape[0], self.value, dtype=np.float32)
+
+
+def test_hybrid_policy_rolls_out_only_top_k_ranked_actions():
+    import numpy as np
+    from agents.hybrid_counterfactual import HybridScoreRollout
+    from environment.warehouse import WarehouseEnv
+
+    env = WarehouseEnv(WarehouseConfig(num_items=10, scenario="B"))
+    observation, _ = env.reset(seed=321)
+    valid = np.flatnonzero(observation["action_mask"])
+    models = {action: ConstantScoreModel(action) for action in range(env.action_space.n)}
+    policy = HybridScoreRollout(
+        models,
+        top_k=1,
+        rollout_placements=3,
+        training_metadata={"rollout_depth": 3},
+    )
+
+    action = policy.select_action(observation, observation["action_mask"], env=env)
+
+    assert action == int(valid.min())
+    assert policy.evaluations == 1
+    assert policy.last_fallback_reason is None
+
+
+def test_hybrid_policy_falls_back_when_a_legal_action_has_no_model():
+    import numpy as np
+    from agents.hybrid_counterfactual import HybridScoreRollout
+    from environment.warehouse import WarehouseEnv
+
+    env = WarehouseEnv(WarehouseConfig(num_items=10, scenario="B"))
+    observation, _ = env.reset(seed=654)
+    valid = np.flatnonzero(observation["action_mask"])
+    models = {
+        int(action): ConstantScoreModel(action)
+        for action in valid[:-1]
+    }
+    policy = HybridScoreRollout(
+        models,
+        top_k=1,
+        rollout_placements=2,
+        training_metadata={"rollout_depth": 2},
+    )
+
+    action = policy.select_action(observation, observation["action_mask"], env=env)
+
+    assert action in valid
+    assert policy.evaluations == len(valid)
+    assert policy.last_fallback_reason == "missing_or_invalid_action_model"
+
+
+def test_hybrid_policy_rejects_rollout_horizon_mismatch():
+    import pytest
+    from agents.hybrid_counterfactual import HybridScoreRollout
+
+    with pytest.raises(ValueError, match="Rollout horizon mismatch"):
+        HybridScoreRollout(
+            {},
+            top_k=1,
+            rollout_placements=12,
+            training_metadata={"rollout_depth": 1000},
+        )
