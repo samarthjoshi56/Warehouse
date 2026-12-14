@@ -20,8 +20,11 @@ def main():
     p.add_argument("--model", choices=["rf", "extra", "histgb"], default="extra")
     a = p.parse_args()
 
-    d = np.load(a.data)
-    X = d["states"].astype(np.float32)
+    d = np.load(a.data, allow_pickle=False)
+    if "metadata" in d:
+        source_metadata = json.loads(str(d["metadata"].item()))
+    else:
+        source_metadata = {"schema_version": 0, "rollout_depth": None, "continuation_policy": None}\n    X = d["states"].astype(np.float32)
     mask = d["action_masks"].astype(bool)
     scores = d["candidate_scores"][:, :, 0].astype(np.float32)
     scenarios, seeds = d["scenario_ids"], d["seeds"]
@@ -94,10 +97,24 @@ def main():
     }
     output = Path(a.output)
     output.parent.mkdir(parents=True, exist_ok=True)
+    checkpoint_metadata = {
+        "schema_version": 1,
+        "model": a.model,
+        "rollout_depth": source_metadata.get("rollout_depth"),
+        "continuation_policy": source_metadata.get("continuation_policy"),
+        "primary_score_column": source_metadata.get("primary_score_column", "reshuffles"),
+        "source_dataset_metadata": source_metadata,
+        "holdout_seeds_per_scenario": a.holdout_seeds,
+        "training_episode_count": metrics["train_episodes"],
+        "test_episode_count": metrics["test_episodes"],
+    }
     np.savez_compressed(
-        output, models=np.array([models], dtype=object),
-        action_dim=mask.shape[1], input_dim=X.shape[1],
+        output,
+        models=np.array([models], dtype=object),
+        action_dim=mask.shape[1],
+        input_dim=X.shape[1],
         metrics=np.array([metrics], dtype=object),
+        metadata=np.asarray(json.dumps(checkpoint_metadata, sort_keys=True)),
     )
     print(json.dumps(metrics, indent=2))
     print("saved:", output)
