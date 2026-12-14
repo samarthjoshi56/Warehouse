@@ -286,6 +286,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
         "num_stacks": args.stacks,
         "stack_height": args.stack_height,
         "temp_capacity": args.temp_capacity,
+        "observation_version": args.observation_version,
         "policies": policies,
         "include_counterfactual": args.include_counterfactual,
         "rollout_depth": args.rollout_depth,
@@ -310,6 +311,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
                 stack_height=args.stack_height,
                 temp_capacity=args.temp_capacity,
                 scenario=scenario,
+                observation_version=args.observation_version,
             )
             for seed in seeds:
                 for policy_name in policies:
@@ -373,6 +375,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stacks", type=int, default=10)
     parser.add_argument("--stack-height", type=int, default=5)
     parser.add_argument("--temp-capacity", type=int, default=10)
+    parser.add_argument("--observation-version", type=int, choices=[1, 2], default=1)
     parser.add_argument("--include-counterfactual", action="store_true")
     parser.add_argument("--score-model", default=None, help="Counterfactual score-regression checkpoint for the hybrid top-k policy")
     parser.add_argument("--dqn-checkpoint", default=None, help="Optional trained DQN checkpoint to include in the benchmark")
