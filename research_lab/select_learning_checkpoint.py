@@ -51,6 +51,26 @@ def evaluate_one(kind, checkpoint, seed, scenario, items):
             "return": total_reward, **env.get_metrics()}
 
 
+def evaluate_reference(seed, scenario, items):
+    env = WarehouseEnv(WarehouseConfig(num_items=items, scenario=scenario))
+    obs, info = env.reset(seed=seed)
+    policy = ImprovedGreedy()
+    terminated = bool(info.get("terminated", False))
+    truncated = False
+    while not (terminated or truncated):
+        mask = np.asarray(obs["action_mask"], dtype=bool)
+        if not mask.any():
+            if env.current_item is not None:
+                raise RuntimeError("Empty action mask with active incoming item")
+            obs, _, terminated, truncated, _ = env.step(0)
+            continue
+        action = policy.select_action(obs, mask)
+        obs, _, terminated, truncated, _ = env.step(action)
+    if not terminated or truncated:
+        raise RuntimeError(f"Incomplete baseline validation episode: {scenario=} {seed=}")
+    return int(env.get_metrics()["reshuffles"])
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--kind", choices=["dqn", "ppo"], required=True)
@@ -62,10 +82,14 @@ def main():
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
 
+    validation_seeds = list(range(args.seed_start, args.seed_start + args.seeds))
+    baseline_rows = [evaluate_reference(seed, args.scenario, args.items)
+                     for seed in validation_seeds]
+    baseline_mean = float(np.mean(baseline_rows))
     results = []
     for checkpoint in args.checkpoints:
         rows = [evaluate_one(args.kind, checkpoint, seed, args.scenario, args.items)
-                for seed in range(args.seed_start, args.seed_start + args.seeds)]
+                for seed in validation_seeds]
         mean_reshuffles = float(np.mean([row["reshuffles"] for row in rows]))
         results.append({"checkpoint": checkpoint, "mean_reshuffles": mean_reshuffles,
                         "mean_return": float(np.mean([row["return"] for row in rows])),
@@ -79,7 +103,9 @@ def main():
     report.write_text(json.dumps({
         "kind": args.kind, "selection_metric": "mean_reshuffles",
         "validation_scenario": args.scenario,
-        "validation_seeds": list(range(args.seed_start, args.seed_start + args.seeds)),
+        "validation_seeds": validation_seeds,
+        "improved_greedy_mean_reshuffles": baseline_mean,
+        "selected_model_minus_baseline_reshuffles": selected["mean_reshuffles"] - baseline_mean,
         "selected_checkpoint": str(output),
         "candidates": results,
     }, indent=2), encoding="utf-8")
