@@ -4,7 +4,7 @@
 
 ## 1. Runtime version drift
 
-The current feature-branch files inspected in this audit report:
+The current feature-branch files inspected in this audit report report:
 
 | Source | Python | NumPy | PyTorch | Gradio | SciPy |
 |---|---:|---:|---:|---:|---:|
@@ -17,14 +17,14 @@ The current feature-branch files inspected in this audit report:
 
 The executable workflow and requirements file agree with each other. The phase audit, validation matrix, and draft PR description report a different runtime.
 
-The workflow run associated with the audited feature-branch revision completed successfully. This confirms the workflow's own test job result, not the contradictory package versions stated in the documentation.
+The successful PR #2 validation run is workflow run [46460023729](https://github.com/samarthjoshi56/Warehouse/actions/runs/46460023729). It tested the synthetic PR merge commit `72a5dd8ffb93dcedb6d41822d3ea80694e3e4fcd`, not the current `feature/3d-warehouse-simulation` branch tip. Its job log confirms Python 3.11.18, NumPy 2.4.6, Gymnasium 1.4.0, PyTorch 2.15.0+cpu, Gradio 6.32.0, and SciPy 1.17.1. It passed 126 pytest tests. The deploy job was skipped because this was a pull-request run. This validates the PR #2 merge snapshot, not the newer branch files currently returned by the branch ref.
 
 ### Required correction
 
-1. Treat `requirements.txt` and the workflow's exact-version assertion as the executable source of truth for that commit.
-2. Confirm the actual successful run's commit SHA and logs before updating historical validation records.
-3. Update the validation matrix and phase audit to the versions actually tested by the cited run.
-4. Update the draft PR description if it still describes a different runtime.
+1. Treat each tested commit as a separate immutable environment snapshot.
+2. The PR #2 merge snapshot was validated on Python 3.11 with NumPy 2.4.6, Gymnasium 1.4.0, PyTorch 2.15.0, Gradio 6.32.0, and SciPy 1.17.1.
+3. The current feature-branch ref returned a different workflow and requirements set. Determine whether this is an intentional rollback or an accidental change.
+4. Re-run CI on the current feature-branch tip before relying on the older PR #2 test result.
 5. Keep the Space Python version, CI Python version, and local setup instructions aligned.
 
 Do not silently change package pins as part of a research experiment. Dependency changes require their own validation run.
@@ -55,3 +55,21 @@ A successful CI run does not prove deployment, optimality, real-world performanc
 - [ ] Reconcile `docs/PHASE_1_3D_AUDIT.md` with the executable workflow.
 - [ ] Confirm whether the Hugging Face deployment job actually pushed a Space update.
 - [ ] Record the final verification in a new commit; preserve the old historical report for traceability.
+
+
+## 5. Confirmed PR #2 validation snapshot
+
+The PR #2 workflow job log resolves the earlier ambiguity:
+
+- Workflow run: [46460023729](https://github.com/samarthjoshi56/Warehouse/actions/runs/46460023729)
+- Tested merge commit: `72a5dd8ffb93dcedb6d41822d3ea80694e3e4fcd`
+- Python: 3.11.18
+- NumPy: 2.4.6
+- Gymnasium: 1.4.0
+- PyTorch: 2.15.0+cpu
+- Gradio: 6.32.0
+- SciPy: 1.17.1
+- Result: 126 tests passed in 8.42 seconds.
+- Hugging Face deployment: skipped because the event was a pull request.
+
+The current `feature/3d-warehouse-simulation` ref was separately observed to contain Python 3.10 and older runtime pins. This branch-tip state has not been verified by the PR #2 run above. The next action is to inspect and test the current branch tip, then either restore the validated environment or document and validate the intentional change.
