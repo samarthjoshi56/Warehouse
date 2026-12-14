@@ -53,3 +53,25 @@ def test_episode_gae_respects_terminal_boundary():
     assert advantages.shape == (2,)
     assert np.all(np.isfinite(returns))
     assert returns[1] == 2.0
+
+
+def test_ppo_checkpoint_trains_and_runs_in_paired_benchmark(tmp_path):
+    from training.train_ppo import train
+    from research_lab.benchmark import run_episode
+
+    checkpoint = tmp_path / "ppo.pt"
+    history = train(
+        episodes=2, seed_start=43, scenario="B", num_items=4,
+        output=str(checkpoint), update_every=1,
+    )
+    assert len(history) == 2
+    assert checkpoint.exists()
+
+    result = run_episode(
+        "Masked PPO",
+        WarehouseConfig(num_items=4, scenario="B"),
+        seed=45,
+        ppo_checkpoint=str(checkpoint),
+    )
+    assert result["completed"] is True
+    assert result["truncated"] is False
