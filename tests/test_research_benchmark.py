@@ -159,3 +159,36 @@ def test_algorithm_arena_runs_both_policies_on_identical_configuration(monkeypat
     html_report = Path(report_path).read_text(encoding="utf-8")
     assert html_report.count("<iframe") == 2
     assert "warehouse-recording" in html_report
+
+
+def test_summary_computes_paired_differences_against_improved_greedy():
+    from research_lab.benchmark import summarize
+
+    common = {
+        "scenario": "B",
+        "seed": 5000,
+        "retrieved": 10,
+        "failed": 0,
+        "unplaced": 0,
+        "total_retrieval_delay": 0,
+        "episode_return": 0,
+        "episode_wall_seconds": 1,
+        "decision_latency_mean_ms": 1,
+        "decision_latency_p95_ms": 1,
+    }
+    rows = [
+        {**common, "policy": "Improved Greedy", "reshuffles": 5, "reshuffles_per_retrieved_item": 0.5},
+        {**common, "policy": "Random", "reshuffles": 7, "reshuffles_per_retrieved_item": 0.7},
+    ]
+
+    summary, paired = summarize(rows)
+    reshuffle_delta = next(
+        row for row in paired
+        if row["policy"] == "Random" and row["metric"] == "reshuffles"
+    )
+
+    assert len(summary) == 2 * 10
+    assert reshuffle_delta["paired_episodes"] == 1
+    assert reshuffle_delta["mean_difference"] == 2.0
+    assert reshuffle_delta["ci95_difference_low"] == 2.0
+    assert reshuffle_delta["ci95_difference_high"] == 2.0
