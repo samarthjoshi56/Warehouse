@@ -1,16 +1,7 @@
 name: Warehouse paired baseline benchmark
 
 on:
-  push:
-    branches:
-      - "research/**"
-  pull_request:
-    branches:
-      - "feature/3d-warehouse-simulation"
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 concurrency:
   group: research-benchmark-${{ github.ref }}
