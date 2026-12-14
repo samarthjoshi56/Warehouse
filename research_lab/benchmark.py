@@ -256,6 +256,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def run_benchmark(args: argparse.Namespace) -> Path:
+    benchmark_started = time.perf_counter()
     if args.seeds < 1 or args.items < 1 or args.rollout_depth < 1:
         raise ValueError("seeds, items, and rollout depth must be positive")
     scenarios = list(dict.fromkeys(args.scenarios.upper()))
@@ -354,6 +355,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
 
         manifest["status"] = "completed"
         manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+        manifest["total_wall_seconds"] = float(time.perf_counter() - benchmark_started)
         manifest["artifacts"] = {
             "episode_results": str(raw_path),
             "summary": str(summary_path),
@@ -372,6 +374,7 @@ def run_benchmark(args: argparse.Namespace) -> Path:
     except Exception as error:
         manifest["status"] = "failed"
         manifest["completed_at_utc"] = datetime.now(timezone.utc).isoformat()
+        manifest["total_wall_seconds"] = float(time.perf_counter() - benchmark_started)
         manifest["error"] = f"{type(error).__name__}: {error}"
         if rows:
             write_csv(run_dir / "partial_episode_results.csv", rows)
