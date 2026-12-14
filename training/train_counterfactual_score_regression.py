@@ -25,6 +25,13 @@ def main():
         source_metadata = json.loads(str(d["metadata"].item()))
     else:
         source_metadata = {"schema_version": 0, "rollout_depth": None, "continuation_policy": None}
+    if source_metadata.get("rollout_depth") is None:
+        raise ValueError(
+            "Label dataset is missing rollout-depth metadata. Re-collect labels "
+            "with the current training.collect_counterfactual_labels script."
+        )
+    if source_metadata.get("primary_score_column", "reshuffles") != "reshuffles":
+        raise ValueError("This trainer expects reshuffle-count labels")
     X = d["states"].astype(np.float32)
     mask = d["action_masks"].astype(bool)
     scores = d["candidate_scores"][:, :, 0].astype(np.float32)
