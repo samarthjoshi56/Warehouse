@@ -83,6 +83,16 @@ PYTHONPATH=. python -m research_lab.benchmark \
 
 Add `--include-counterfactual --rollout-depth 12` to include the cloned-environment counterfactual policy. This can be much slower because it evaluates candidate actions with simulator rollouts.
 
+To compare the learned-score top-k hybrid, first collect labels at the same rollout horizon, train the per-action score model, and then pass its checkpoint to the benchmark:
+
+```bash
+python training/collect_counterfactual_labels.py --seeds 30 --items 40 --rollout-depth 12 --scenarios ABC --start-seed 6000 --output artifacts/counterfactual_labels_12.npz
+python training/train_counterfactual_score_regression.py --data artifacts/counterfactual_labels_12.npz --holdout-seeds 5 --model extra --output artifacts/counterfactual_score_12.npz
+PYTHONPATH=. python -m research_lab.benchmark --scenarios ABC --seeds 30 --seed-start 5000 --items 40 --score-model artifacts/counterfactual_score_12.npz --top-k 3 --rollout-depth 12
+```
+
+The score model checkpoint records the training rollout horizon. The hybrid rejects a different inference horizon. If any legal action has no valid model, it falls back to evaluating all legal actions rather than silently excluding that action. Install `requirements-research.txt` before collecting or training score models.
+
 Results are written under `artifacts/research_runs/<run-id>/`. Do not tune new policies on historical test seeds 200–229. Read `docs/BENCHMARK_PROTOCOL.md` before interpreting results.
 
 ## Scenarios
