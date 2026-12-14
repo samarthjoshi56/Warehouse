@@ -46,7 +46,7 @@ METRICS = (
 )
 
 
-def make_policy(name: str, seed: int, rollout_depth: int):
+def make_policy(name: str, seed: int, rollout_depth: int, *, hybrid_models=None, top_k: int = 3):
     if name == "Random":
         return RandomPlacement(seed)
     if name == "First Fit":
@@ -59,6 +59,11 @@ def make_policy(name: str, seed: int, rollout_depth: int):
         return ImprovedGreedy()
     if name == "Counterfactual":
         return CounterfactualGreedy(rollout_placements=rollout_depth)
+    if name == "Hybrid Score Top-K":
+        if hybrid_models is None:
+            raise ValueError("Hybrid Score Top-K requires --score-model")
+        from agents.hybrid_counterfactual import HybridScoreRollout
+        return HybridScoreRollout(hybrid_models, top_k=top_k, rollout_placements=rollout_depth)
     raise ValueError(f"Unknown policy: {name}")
 
 
@@ -68,11 +73,13 @@ def run_episode(
     seed: int,
     *,
     rollout_depth: int = 12,
+    hybrid_models=None,
+    top_k: int = 3,
 ) -> dict:
     """Run one complete episode and record decision and episode latency."""
     env = WarehouseEnv(config)
     observation, reset_info = env.reset(seed=int(seed))
-    policy = make_policy(policy_name, int(seed), rollout_depth)
+    policy = make_policy(policy_name, int(seed), rollout_depth, hybrid_models=hybrid_models, top_k=top_k)
     terminated = bool(reset_info.get("terminated", False))
     truncated = False
     total_reward = 0.0
@@ -95,7 +102,7 @@ def run_episode(
             continue
 
         decision_started = time.perf_counter()
-        if policy_name == "Counterfactual":
+        if policy_name in {"Counterfactual", "Hybrid Score Top-K"}:
             action = policy.select_action(observation, mask, env=env)
         else:
             action = policy.select_action(observation, mask)
@@ -225,6 +232,16 @@ def run_benchmark(args: argparse.Namespace) -> Path:
     policies = list(BASELINE_POLICIES)
     if args.include_counterfactual:
         policies.append("Counterfactual")
+    hybrid_models = None
+    if args.score_model:
+        from agents.hybrid_counterfactual import HybridScoreRollout
+        hybrid_template = HybridScoreRollout.from_checkpoint(
+            args.score_model,
+            top_k=args.top_k,
+            rollout_placements=args.rollout_depth,
+        )
+        hybrid_models = hybrid_template.models
+        policies.append("Hybrid Score Top-K")
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     run_dir = Path(args.output_dir) / run_id
@@ -264,6 +281,8 @@ def run_benchmark(args: argparse.Namespace) -> Path:
                         config,
                         seed,
                         rollout_depth=args.rollout_depth,
+                        hybrid_models=hybrid_models,
+                        top_k=args.top_k,
                     )
                     if not result["completed"]:
                         raise RuntimeError(
@@ -317,6 +336,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stack-height", type=int, default=5)
     parser.add_argument("--temp-capacity", type=int, default=10)
     parser.add_argument("--include-counterfactual", action="store_true")
+    parser.add_argument("--score-model", default=None, help="Counterfactual score-regression checkpoint for the hybrid top-k policy")
+    parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--rollout-depth", type=int, default=12)
     parser.add_argument("--output-dir", default="artifacts/research_runs")
     return parser
