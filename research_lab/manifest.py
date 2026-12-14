@@ -48,6 +48,26 @@ def current_git_commit(cwd: str | Path | None = None) -> str | None:
         return None
 
 
+def git_worktree_dirty(cwd: str | Path | None = None) -> bool | None:
+    """Return whether tracked or staged changes exist, or None outside Git."""
+    try:
+        tracked = subprocess.run(
+            ["git", "diff", "--quiet"],
+            cwd=str(cwd) if cwd is not None else None,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        staged = subprocess.run(
+            ["git", "diff", "--cached", "--quiet"],
+            cwd=str(cwd) if cwd is not None else None,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return tracked.returncode != 0 or staged.returncode != 0
+    except OSError:
+        return None
+
+
 def installed_versions() -> dict[str, str | None]:
     versions: dict[str, str | None] = {}
     for package in TRACKED_PACKAGES:
@@ -74,6 +94,7 @@ def build_manifest(
         "completed_at_utc": None,
         "status": "running",
         "git_commit": current_git_commit(cwd),
+        "git_worktree_dirty": git_worktree_dirty(cwd),
         "python_version": sys.version,
         "platform": platform.platform(),
         "cpu": platform.processor(),
